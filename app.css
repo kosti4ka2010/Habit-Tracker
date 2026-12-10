@@ -239,12 +239,3 @@ dialog[open]::backdrop{animation:motion-backdrop-in var(--motion-dialog) ease bo
 .delight-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:900;pointer-events:none;display:block}.delight-toast{position:fixed;z-index:901;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:calc(100% - 28px);width:max-content;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 4px 20px #0003;padding:10px 15px;border-radius:999px;font-size:13px;font-weight:650;pointer-events:none;animation:delight-toast 1.15s ease both}.delight-toast span{color:#28ba79}.delight-pop{animation:delight-pop .45s cubic-bezier(.2,.8,.2,1) both}.count-n{font-variant-numeric:tabular-nums}.ring:focus:not(:focus-visible){outline:none}
 @keyframes delight-pop{0%{transform:scale(.9)}42%{transform:scale(1.14)}100%{transform:scale(1)}}@keyframes delight-toast{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.delight-canvas{display:none!important}.delight-pop,.delight-toast{animation:none!important}}
-
-/* 0.7.0.1 — edge-to-edge safe area. No changes to stored preferences. */
-:root{--status-inset:env(safe-area-inset-top,0px);--status-shade:rgba(0,0,0,.45)}
-:root[data-resolved-theme=light],:root.onboarding-open{--status-shade:rgba(0,0,0,.72)}
-/* Separate the scrollport from the status area so controls never scroll behind the clock. */
-@media (display-mode:standalone){
-  main{margin-top:var(--status-inset);height:calc(100% - var(--status-inset));height:calc(100dvh - var(--status-inset));padding-top:12px}
-  body::after{content:"";position:fixed;top:0;left:0;right:0;height:calc(var(--status-inset) + min(12px,var(--status-inset)));pointer-events:none;z-index:10001;background:linear-gradient(to bottom,var(--status-shade) 0%,var(--status-shade) 55%,transparent 100%)}
-}
