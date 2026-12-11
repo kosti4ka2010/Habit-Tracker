@@ -300,7 +300,15 @@ export async function onRequest({ request, env }) {
         display_name: user.display_name, role: user.role
       }
     }, 200, sessionCookie(token));
-  } catch {
+   } catch (error) {
+    console.error(
+      'Auth request failed',
+      /iteration|PBKDF2/i.test(error?.message || '')
+        ? 'PBKDF2 iteration error'
+        : error?.name === 'NotSupportedError'
+          ? 'NotSupportedError'
+          : 'Unexpected server error'
+    );
     return json({ ok: false, error: 'server_unavailable' }, 503);
   }
 }
