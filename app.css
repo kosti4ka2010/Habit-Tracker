@@ -352,3 +352,19 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 #invitePanel .inv-secret{margin:16px 0;background:var(--bg);padding:14px;border-radius:16px}
 #invitePanel .inv-secret button{background:var(--card)}
 #invitePanel [hidden]{display:none!important}
+
+#accountPanel{width:min(94vw,480px);padding:20px;max-height:88dvh;overflow:auto;overflow-wrap:anywhere}
+#accountPanel header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#accountPanel h2{margin:0;font-size:22px}
+#accountPanel header button{min-width:44px;min-height:44px;font-size:22px}
+#accountPanel label{display:grid;gap:5px;font-size:14px;margin-top:12px}
+#accountPanel input,#accountPanel select{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px}
+#accountPanel details,#accountPanel article{border-top:1px solid var(--line)}
+#accountPanel summary{padding:15px 0;cursor:pointer;font-weight:600}
+#accountPanel p,#accountPanel small{font-size:14px;line-height:1.45;color:var(--muted)}
+#accountPanel [role=status]{color:var(--ink)}
+#accountPanel article{padding:12px 0}
+#accountPanel small,#accountPanel code{display:block;margin:6px 0}
+#accountPanel code{user-select:all;-webkit-user-select:all;background:var(--bg);padding:14px;border-radius:12px;font-size:16px}
+#accountPanel[aria-busy=true] button{opacity:.55;pointer-events:none}
+#accountPanel button.danger,.ht-owner-user button.danger,button[data-cloud=delete-user]{color:#dc4242}

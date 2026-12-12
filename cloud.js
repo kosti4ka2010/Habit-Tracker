@@ -67,7 +67,7 @@ async function cloudSync(force=null){
 }
 function cloudSchedule(){if(!cloudEnabled||!activeCloudProfile||cloud.paused)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>cloudSync(),1800)}
 let cloudCheckInFlight=null;
-function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const r=await cloudCall('auth');cloud.user=r.user;if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
+function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const r=await cloudCall('auth');cloud.user=r.user;if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
 
 async function cloudLeave(){if(cloud.busy)return;if(!confirm(ct('Return to your separate local profile? The account copy stays on this device.','Повернутися до окремого локального профілю? Копія акаунта залишиться на пристрої.')))return;cloud.busy=true;try{if(navigator.onLine&&cloud.user)await cloudCall('auth',{action:'logout'});else if(cloud.user||activeCloudProfile){if(!confirm(ct('Offline: server session cannot be revoked now. Switch locally only?','Офлайн: серверну сесію зараз неможливо відкликати. Перемкнутися лише локально?')))return}cloudSwitch(null)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
 function cloudExport(s,which){if(!s)return;downloadJSON(backupEnvelope(s.data,s.preferences),'habit-tracker-'+which+'-'+today()+'.json')}
@@ -100,19 +100,19 @@ async function cloudOwnerRevoke(username){
 function cloudOwnerView(){
  if(!cloudIsOwner())return `<div class="card pref-group"><b>${ct('Owner access required','Потрібні права власника')}</b><p class="hint">${ct('Sign in to the owner account to continue.','Увійди в акаунт власника.')}</p></div>`;
  const d=ownerPanel.data,c=d?.counts;const metric=(n,label)=>`<div class="ht-owner-metric"><strong>${esc(String(n??'—'))}</strong><small>${label}</small></div>`;
- return `<div class="card ht-owner-hero"><span class="ht-owner-badge">${icon('shield')}${ct('Owner access','Права власника')}</span><h2>${ct('Overview','Огляд')}</h2><p class="hint">${ct('Manage sessions without accessing private habit contents.','Керуй сесіями без доступу до вмісту чужих звичок.')}</p><div class="ht-owner-metrics">${metric(c?.accounts,ct('Accounts','Акаунти'))}${metric(c?.active_sessions,ct('Active sessions','Активні сесії'))}${metric(c?.synced_accounts,ct('Synced accounts','Синхронізовано'))}</div><button class="settings-action primary" data-cloud="invitations">${ct('Invitations','Запрошення')}</button><button class="settings-action" data-cloud="owner-refresh" ${ownerPanel.busy?'disabled':''}>${ownerPanel.busy?ct('Loading…','Завантаження…'):ct('Refresh overview','Оновити огляд')}</button>${ownerPanel.error?`<p class="hint" role="alert">${esc(ownerPanel.error)}</p>`:''}</div><div class="card pref-group ht-owner-users"><h2>${ct('Users','Користувачі')}</h2>${d?d.users.map(u=>`<div class="ht-owner-user"><div class="ht-owner-user-line"><span class="ht-user-avatar">${esc(Array.from(u.display_name.trim()).slice(0,1).join('').toUpperCase()||'?')}</span><div class="ht-profile-copy"><b>${esc(u.display_name)}</b><small>@${esc(u.username)} · ${u.role==='owner'?ct('Owner','Власник'):ct('User','Користувач')}</small><small>${esc(String(u.active_sessions))} ${ct('active sessions','активних сесій')} · ${u.has_sync?ct('Synced','Синхронізовано'):ct('Not synced','Не синхронізовано')}</small></div></div>${u.role==='user'&&u.active_sessions>0?`<button class="settings-action ht-revoke" data-cloud="owner-revoke" data-username="${esc(u.username)}" ${ownerPanel.busy?'disabled':''}>${ct('Sign out all sessions','Завершити всі сесії')}</button>`:''}</div>`).join('')||`<p class="hint">${ct('No users','Немає користувачів')}</p>`:`<p class="hint">${ct('Refresh to load accounts.','Онови, щоб завантажити акаунти.')}</p>`}${d?`<div class="ht-owner-pages"><button class="settings-action" data-cloud="owner-prev" ${ownerPanel.busy||!ownerPanel.offset?'disabled':''}>${ct('Previous','Назад')}</button><small>${ownerPanel.offset+1}–${ownerPanel.offset+d.users.length} / ${esc(String(c.accounts))}</small><button class="settings-action" data-cloud="owner-next" ${ownerPanel.busy||!d.has_more?'disabled':''}>${ct('Next','Далі')}</button></div>`:''}</div><p class="hint">${ct('Session revocation does not block accounts or remove data. Existing local copies remain on devices.','Завершення сесій не блокує акаунти й не видаляє дані. Локальні копії залишаються на пристроях.')}</p>`;
+ return `<div class="card ht-owner-hero"><span class="ht-owner-badge">${icon('shield')}${ct('Owner access','Права власника')}</span><h2>${ct('Overview','Огляд')}</h2><p class="hint">${ct('Manage sessions without accessing private habit contents.','Керуй сесіями без доступу до вмісту чужих звичок.')}</p><div class="ht-owner-metrics">${metric(c?.accounts,ct('Accounts','Акаунти'))}${metric(c?.active_sessions,ct('Active sessions','Активні сесії'))}${metric(c?.synced_accounts,ct('Synced accounts','Синхронізовано'))}</div><button class="settings-action primary" data-cloud="invitations">${ct('Invitations','Запрошення')}</button><button class="settings-action" data-cloud="owner-refresh" ${ownerPanel.busy?'disabled':''}>${ownerPanel.busy?ct('Loading…','Завантаження…'):ct('Refresh overview','Оновити огляд')}</button>${ownerPanel.error?`<p class="hint" role="alert">${esc(ownerPanel.error)}</p>`:''}</div><div class="card pref-group ht-owner-users"><h2>${ct('Users','Користувачі')}</h2>${d?d.users.map(u=>`<div class="ht-owner-user"><div class="ht-owner-user-line"><span class="ht-user-avatar">${esc(Array.from(u.display_name.trim()).slice(0,1).join('').toUpperCase()||'?')}</span><div class="ht-profile-copy"><b>${esc(u.display_name)}</b><small>@${esc(u.username)} · ${u.role==='owner'?ct('Owner','Власник'):ct('User','Користувач')}</small><small>${esc(String(u.active_sessions))} ${ct('active sessions','активних сесій')} · ${u.has_sync?ct('Synced','Синхронізовано'):ct('Not synced','Не синхронізовано')}</small></div></div>${u.role==='user'&&u.active_sessions>0?`<button class="settings-action ht-revoke" data-cloud="owner-revoke" data-username="${esc(u.username)}" ${ownerPanel.busy?'disabled':''}>${ct('Sign out all sessions','Завершити всі сесії')}</button>`:''}${u.role==='user'&&u.id?`<button class="settings-action danger" data-cloud="delete-user" data-uid="${esc(u.id)}">${ct('Delete user','Видалити користувача')}</button>`:''}</div>`).join('')||`<p class="hint">${ct('No users','Немає користувачів')}</p>`:`<p class="hint">${ct('Refresh to load accounts.','Онови, щоб завантажити акаунти.')}</p>`}${d?`<div class="ht-owner-pages"><button class="settings-action" data-cloud="owner-prev" ${ownerPanel.busy||!ownerPanel.offset?'disabled':''}>${ct('Previous','Назад')}</button><small>${ownerPanel.offset+1}–${ownerPanel.offset+d.users.length} / ${esc(String(c.accounts))}</small><button class="settings-action" data-cloud="owner-next" ${ownerPanel.busy||!d.has_more?'disabled':''}>${ct('Next','Далі')}</button></div>`:''}</div><p class="hint">${ct('Session revocation does not block accounts or remove data. Existing local copies remain on devices.','Завершення сесій не блокує акаунти й не видаляє дані. Локальні копії залишаються на пристроях.')}</p>`;
 }
 function cloudAccountView(){
  const status=`<p id="ht-cloud-status" class="hint" role="status">${esc(cloud.status||ct('Checking…','Перевірка…'))}</p>`;
  if(!cloudEnabled)return `<div class="card pref-group"><b>${ct('Local mode','Локальний режим')}</b><p class="hint">${ct('Your local habits work normally here. Cloud accounts are available on the official Cloudflare site. To move your data, export a backup here and import it on the new site.','Локальні звички працюють як завжди. Хмарні акаунти доступні на офіційному сайті Cloudflare. Для перенесення даних експортуй тут резервну копію та імпортуй її на новому сайті.')} </p><a class="settings-link" href="https://habit-tracker-cloud.pages.dev/" target="_blank" rel="noopener noreferrer">${ct('Open official site','Відкрити офіційний сайт')}</a><p class="hint">${ct('Back up before moving. Different sites have separate local storage.','Перед перенесенням зроби резервну копію. Різні сайти мають окремі локальні сховища.')}</p></div>`;
  const localInfo=`<p class="hint">${ct('Cloud sync is an invite-only beta. Local mode needs no account. Account data is stored separately from your local profile. Synced habits, history and preferences are stored on Cloudflare; account metadata is visible to the owner. There is no email recovery yet. Keep a JSON backup and do not sync sensitive personal data.','Хмарна синхронізація — бета за запрошенням. Локальний режим не потребує акаунта. Дані акаунта зберігаються окремо від локального профілю. Синхронізовані звички, історія й налаштування зберігаються в Cloudflare; метадані акаунта доступні власнику. Відновлення через пошту ще немає. Зберігай JSON-копію та не синхронізуй чутливі особисті дані.')}</p>${location.hostname!=='habit-tracker-cloud.pages.dev'?`<p class="hint">${ct('Preview: test accounts and data are separate from the public site.','Preview: тестові акаунти й дані відокремлені від публічного сайту.')}</p>`:''}`;
- if(activeCloudProfile&&cloud.user?.id===activeCloudProfile){const c=cloud.conflict;return `<div class="card pref-group"><b>${esc(cloud.user.display_name)}</b><small>@${esc(cloud.user.username)}</small>${status}<button class="primary settings-action" data-cloud="sync">${ct('Sync now','Синхронізувати зараз')}</button><button class="settings-action" data-cloud="leave">${ct('Sign out / local profile','Вийти / локальний профіль')}</button>${localInfo}</div>${c?`<div class="card pref-group"><b>${ct('Sync conflict','Конфлікт синхронізації')}</b><p class="hint">${ct('Export both copies before resolving. Choose which copy to keep; the other will not be merged automatically.','Експортуй обидві копії. Обери, яку зберегти; інша не об’єднається автоматично.')}</p><p class="hint">${esc(c.paths.length)} ${ct('conflicting items','конфліктних записів')}</p><button data-cloud="export-local" class="settings-action">${ct('Export device copy','Експорт копії пристрою')}</button><button data-cloud="export-remote" class="settings-action">${ct('Export cloud copy','Експорт хмарної копії')}</button><button data-cloud="keep-local" class="settings-action">${ct('Keep device copy','Зберегти копію пристрою')}</button><button data-cloud="keep-remote" class="settings-action">${ct('Keep cloud copy','Зберегти хмарну копію')}</button></div>`:''}`}
+ if(activeCloudProfile&&cloud.user?.id===activeCloudProfile){const c=cloud.conflict;return `<div class="card pref-group"><b>${esc(cloud.user.display_name)}</b><small>@${esc(cloud.user.username)}</small>${status}<button class="settings-action" data-cloud="manage">${ct("Manage account","Керування акаунтом")}</button><button class="primary settings-action" data-cloud="sync">${ct('Sync now','Синхронізувати зараз')}</button><button class="settings-action" data-cloud="leave">${ct('Sign out / local profile','Вийти / локальний профіль')}</button>${localInfo}</div>${c?`<div class="card pref-group"><b>${ct('Sync conflict','Конфлікт синхронізації')}</b><p class="hint">${ct('Export both copies before resolving. Choose which copy to keep; the other will not be merged automatically.','Експортуй обидві копії. Обери, яку зберегти; інша не об’єднається автоматично.')}</p><p class="hint">${esc(c.paths.length)} ${ct('conflicting items','конфліктних записів')}</p><button data-cloud="export-local" class="settings-action">${ct('Export device copy','Експорт копії пристрою')}</button><button data-cloud="export-remote" class="settings-action">${ct('Export cloud copy','Експорт хмарної копії')}</button><button data-cloud="keep-local" class="settings-action">${ct('Keep device copy','Зберегти копію пристрою')}</button><button data-cloud="keep-remote" class="settings-action">${ct('Keep cloud copy','Зберегти хмарну копію')}</button></div>`:''}`}
  if(!activeCloudProfile&&cloud.user)return `<div class="card pref-group"><b>${ct('Local profile','Локальний профіль')}</b>${status}<button data-cloud="open" class="primary settings-action">${ct('Open account','Відкрити акаунт')} @${esc(cloud.user.username)}</button><button class="settings-action" data-cloud="leave">${ct('Sign out','Вийти')}</button>${localInfo}</div>`;
  const reg=cloud.formMode==='register'&&!activeCloudProfile;
- return `<div class="card pref-group"><b>${activeCloudProfile?ct('Sign in to your account again','Увійди до свого акаунта знову'):reg?ct('Create account (invitation)','Створити акаунт (за запрошенням)'):ct('Sign in','Увійти')}</b>${status}<form id="ht-cloud-form" class="cloud-form">${reg?`<label>${ct('Display name','Ім’я')}<input name="display_name" required maxlength="60" autocomplete="off"></label><label>${ct('Invitation code','Код запрошення')}<input name="invitation" placeholder="HT-…" type="password" required maxlength="256" autocomplete="off"></label>`:''}<label>${ct('Username','Логін')}<input name="username" required pattern="[A-Za-z0-9_]{3,32}" maxlength="32" autocapitalize="none" autocomplete="username"></label><label>${ct('Password (20+ characters)','Пароль (від 20 символів)')}<input name="password" type="password" required minlength="20" maxlength="128" autocomplete="${reg?'new-password':'current-password'}"></label><button type="submit" class="primary settings-action">${reg?ct('Create account','Створити акаунт'):ct('Sign in','Увійти')}</button></form>${activeCloudProfile?`<button data-cloud="leave" class="settings-action">${ct('Return to local profile','До локального профілю')}</button>`:`<button data-cloud="switch-form" class="settings-action">${reg?ct('Back to sign in','Назад до входу'):ct('Create account (invitation)','Створити акаунт (за запрошенням)')}</button>`}${localInfo}</div>`;
+ return `<div class="card pref-group"><b>${activeCloudProfile?ct('Sign in to your account again','Увійди до свого акаунта знову'):reg?ct('Create account (invitation)','Створити акаунт (за запрошенням)'):ct('Sign in','Увійти')}</b>${status}<form id="ht-cloud-form" class="cloud-form">${reg?`<label>${ct('Display name','Ім’я')}<input name="display_name" required maxlength="60" autocomplete="off"></label><label>${ct('Invitation code','Код запрошення')}<input name="invitation" placeholder="HT-…" type="password" required maxlength="256" autocomplete="off"></label>`:''}<label>${ct('Username','Логін')}<input name="username" required pattern="[A-Za-z0-9_]{3,32}" maxlength="32" autocapitalize="none" autocomplete="username"></label><label>${ct('Password (20+ characters)','Пароль (від 20 символів)')}<input name="password" type="password" required minlength="20" maxlength="128" autocomplete="${reg?'new-password':'current-password'}"></label><button type="submit" class="primary settings-action">${reg?ct('Create account','Створити акаунт'):ct('Sign in','Увійти')}</button></form>${reg?'':`<button class="settings-action" data-cloud="forgot">${ct('Forgot password?','Забули пароль?')}</button>`}${activeCloudProfile?`<button data-cloud="leave" class="settings-action">${ct('Return to local profile','До локального профілю')}</button>`:`<button data-cloud="switch-form" class="settings-action">${reg?ct('Back to sign in','Назад до входу'):ct('Create account (invitation)','Створити акаунт (за запрошенням)')}</button>`}${localInfo}</div>`;
 }
 document.addEventListener('submit',e=>{if(e.target.id==='ht-cloud-form')cloudAuth(e)});
-document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
+document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='manage'||a==='forgot'||a==='delete-user'){accountPanel(a,button.dataset.uid);return}if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
 window.addEventListener('online',cloudCheck);window.addEventListener('offline',()=>cloudStatus(ct('Offline · local changes saved.','Офлайн · зміни збережено локально.')));
 window.addEventListener('storage',e=>{if(e.key===CLOUD_PROFILE_POINTER)location.reload();else if(activeCloudProfile&&[key,PREF_KEY,cloudMetaKey].includes(e.key)){cloud.paused=true;cloudStatus(ct('Another tab changed data. Reload before syncing.','Інша вкладка змінила дані. Онови сторінку перед синхронізацією.'))}});
 if(cloudEnabled){setInterval(()=>{if(document.visibilityState==='visible'&&activeCloudProfile&&cloud.user&&!cloud.busy)cloudCheck()},45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudCheck()})}
@@ -356,4 +356,137 @@ function openInvites() {
     } else request(null,a==='next'?offset+10:a==='prev'?Math.max(0,offset-10):offset);
   };
   request();
+}
+
+// Account controls are separate from habit data and never enter a backup.
+async function accountPanel(mode,uid){
+  if(document.getElementById('accountPanel'))return;
+  const t=ct, forgot=mode==='forgot', deleting=mode==='delete-user';
+  const target=deleting&&ownerPanel.data?.users.find(u=>u.id===uid&&u.role==='user');
+  if(deleting&&(!cloudIsOwner()||!target))return;
+  const account=cloud.user?.id;
+  if(!forgot&&(!account||activeCloudProfile!==account))return;
+  const box=document.createElement('dialog');
+  box.id='accountPanel';box.setAttribute('aria-labelledby','apTitle');
+  const title=forgot?t('Reset password','Відновити пароль'):deleting?t('Delete user','Видалити користувача'):t('Manage account','Керування акаунтом');
+  box.innerHTML=`<header><h2 id="apTitle">${title}</h2><button aria-label="${t('Close','Закрити')}" data-act="close">×</button></header>
+    <p role="status" aria-live="polite"></p><section></section>`;
+  const area=box.querySelector('section'),status=box.querySelector('p');
+  let busy=false,info;
+  const password=()=>field(t('Current password','Поточний пароль'),'password','password','autocomplete="current-password" maxlength="128"');
+  const field=(label,name,type='text',attr='autocomplete="off"')=>
+    `<label>${label}<input required type="${type}" name="${name}" ${attr}></label>`;
+  const btn=(name,title,cls='')=>`<button type="button" data-act="${name}" class="settings-action ${cls}">${title}</button>`;
+  const form=(act,body,label,cls='primary')=>`<form data-form="${act}">${body}<button type="submit" class="settings-action ${cls}">${label}</button></form>`;
+  const code=()=>field(t('Code','Код'),'code','text','autocomplete="one-time-code" maxlength="80" autocapitalize="off"');
+  const login=()=>field(t('Username','Логін'),'username','text','autocomplete="username" autocapitalize="off" maxlength="32"');
+  const next=()=>field(t('New password (20–128 characters)','Новий пароль (20–128 символів)'),'next','password','autocomplete="new-password" minlength="20" maxlength="128"')+
+    field(t('Repeat password','Повтори пароль'),'repeat','password','autocomplete="new-password" minlength="20" maxlength="128"');
+  const group=(label,content)=>`<details><summary>${label}</summary>${content}</details>`;
+  const call=(action,data={})=>cloudCall('auth',{...data,account,action:'account_'+action});
+  const note=message=>{status.textContent=message;box.scrollTop=0};
+  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+  function draw(){
+    if(deleting){
+      area.innerHTML=`<b>${esc(target.display_name)} · @${esc(target.username)}</b>
+        <p>${t('This permanently removes the cloud account, synced habits and all sessions. Offline copies on devices remain. The invitation stays used.',
+        'Хмарний акаунт, синхронізовані звички й усі сесії буде видалено назавжди. Копії на пристроях залишаться. Запрошення не відновиться.')}</p>`+
+        form('delete',field(t('Type the username without @','Введи логін без @'),'confirm','text','autocomplete="off" autocapitalize="off" spellcheck="false"')+
+        field(t('Your owner password','Твій пароль власника'),'password','password','autocomplete="current-password" maxlength="128"'),
+        t('Permanently delete','Видалити назавжди'),'danger')+btn('close',t('Cancel','Скасувати'));
+      return;
+    }
+    if(forgot){
+      area.innerHTML=`<p>${t('Use a one-time backup code saved earlier, or request a code at your verified email.','Використай збережений резервний код або отримай код на підтверджену пошту.')}</p>`+
+        form('request',login(),t('Send email code','Надіслати код на пошту'),'')+
+        form('reset',`<label>${t('Recovery method','Спосіб відновлення')}<select name="method"><option value="recover">${t('Backup code','Резервний код')}</option><option value="reset">${t('Email code','Код із листа')}</option></select></label>`+login()+code()+next(),title);
+      return;
+    }
+    const email=info.email?esc(info.email):t('No verified email','Немає підтвердженої адреси');
+    const sessions=info.sessions.map(s=>`<article><b>${s.current?t('This session','Поточна сесія'):t('Other session','Інша сесія')}</b>
+      <small>${t('Started','Початок')} · ${stamp(s.start)}</small><small>${t('Expires','Завершення')} · ${stamp(s.end)}</small>
+      ${s.current?'':btn('end-'+s.key,t('Sign out','Завершити'))}</article>`).join('');
+    area.innerHTML=`<b>@${esc(info.user.username)}</b>`+
+      form('profile',field(t('Display name','Ім’я'),'name','text','maxlength="60" value="'+esc(info.user.display_name)+'"'),t('Save name','Зберегти ім’я'))+
+      group(t('Recovery email','Пошта для відновлення'),`<p>${email}</p>`+(info.mail?
+        form('email',field(t('New email','Нова адреса'),'email','email','autocomplete="email" maxlength="254"')+password(),t('Send code','Надіслати код'))+
+        form('verify',code(),t('Verify email','Підтвердити пошту')):
+        `<p>${t('Email delivery is not configured. Save a backup code below.','Надсилання пошти не налаштовано. Збережи резервний код нижче.')}</p>`))+
+      group(t('Backup code','Резервний код')+(info.backup?' ✓':''),`<p>${t('A new code replaces the old one. Save it outside the app.','Новий код замінить попередній. Збережи його поза застосунком.')}</p>`+
+        form('backup',password(),t('Generate code','Створити код')))+
+      group(t('Change password','Змінити пароль'),`<p>${t('Ends all other sessions and invalidates your backup code.','Завершить усі інші сесії та анулює резервний код.')}</p>`+
+        form('password',password()+next(),t('Change password','Змінити пароль')))+
+      group(t('Sessions','Сесії')+' · '+info.sessions.length,sessions+(info.sessions.length>1?btn('others',t('Sign out all others','Завершити всі інші сесії')):''));
+  }
+  async function refresh(){
+    info=await call('info');
+    if(!box.open||cloud.user?.id!==account)return;
+    cloud.user=info.user;draw();cloudRerender();
+  }
+  async function perform(fn){
+    if(busy||!box.open)return;
+    busy=true;box.setAttribute('aria-busy','true');status.textContent=t('Please wait…','Зачекай…');
+    try{await fn()}catch(e){
+      const messages={
+        wrong_password:t('Incorrect current password.','Неправильний поточний пароль.'),
+        bad_code:t('Invalid or expired code.','Код недійсний або прострочений.'),
+        email_taken:t('Email already in use.','Адреса вже використовується.'),
+        mail_offline:t('Email is unavailable. Use your backup code.','Пошта недоступна. Використай резервний код.'),
+        mail_failed:t('Delivery failed. Check the sender settings.','Не вдалося надіслати лист. Перевір налаштування пошти.'),
+        target_changed:t('Account changed. Refresh the dashboard.','Акаунт змінився. Онови панель.'),
+        account_changed:t('Reopen account settings.','Відкрий налаштування акаунта знову.')
+      };
+      note(messages[e.message]||cloudError(e));
+    }finally{busy=false;box.removeAttribute('aria-busy')}
+  }
+  box.onclose=()=>{area.replaceChildren();box.remove()};
+  box.oncancel=e=>{if(busy)e.preventDefault()};
+  box.onclick=e=>{
+    e.stopPropagation();
+    const button=e.target.closest('[data-act]'),a=button?.dataset.act;
+    if(!a||busy)return;
+    if(a==='close')return box.close();
+    if(a==='copy')return navigator.clipboard?.writeText(area.querySelector('code').textContent)
+      .then(()=>note(t('Copied','Скопійовано'))).catch(()=>note(t('Select and copy manually.','Виділи та скопіюй вручну.')));
+    if(a==='done'){draw();note('');return}
+    if((a==='others'||a.startsWith('end-'))&&confirm(t('End the selected session(s)?','Завершити вибрані сесії?')))
+      perform(async()=>{await call('sessions',{key:a==='others'?a:a.slice(4)});await refresh();note(t('Signed out.','Сесії завершено.'))});
+  };
+  box.onsubmit=e=>{
+    e.preventDefault();e.stopPropagation();
+    const f=e.target,act=f.dataset.form,v=Object.fromEntries(new FormData(f));
+    if(busy)return;
+    if(v.next&&v.next!==v.repeat)return note(t('Passwords do not match.','Паролі не збігаються.'));
+    delete v.repeat;
+    if(v.username)v.username=v.username.trim();
+    if(act==='delete'&&v.confirm!==target.username)return note(t('Type the exact username.','Введи точний логін.'));
+    if(act==='delete'&&!confirm(t('Permanently delete @','Видалити назавжди @')+target.username+'?'))return;
+    for(const input of f.querySelectorAll('input[type=password]'))input.value='';
+    perform(async()=>{
+      if(act==='delete'){
+        await cloudCall('admin',{action:'delete_user',id:target.id,...v});
+        box.close();await cloudOwnerLoad(0);return;
+      }
+      const r=await call(act==='reset'?v.method:act,v);
+      if(!box.open)return;
+      if(act==='backup'){
+        info.backup=true;note(t('Shown once. Save this code now.','Код показується лише раз. Збережи його зараз.'));
+        area.innerHTML='<code>'+esc(r.code)+'</code>'+btn('copy',t('Copy','Копіювати'))+btn('done',t('Done','Готово'),'primary');return;
+      }
+      if(act==='request'){
+        const reset=area.querySelector('[data-form=reset]');
+        reset.elements.username.value=v.username;reset.elements.method.value='reset';
+        note(t('If this account has a verified address, check your inbox. Codes expire in 15 minutes.','Якщо пошту підтверджено, перевір вхідні. Код діє 15 хвилин.'));return;
+      }
+      if(act==='reset'){
+        area.innerHTML=btn('close',t('Back to sign in','Назад до входу'));
+        note(t('Password reset. Sign in and generate a new backup code.','Пароль змінено. Увійди та створи новий резервний код.'));return;
+      }
+      if(act==='email'){note(t('Enter the code below within 15 minutes.','Введи код нижче протягом 15 хвилин.'));area.querySelector('[name=code]').focus();return}
+      await refresh();
+      note(act==='password'?t('Password changed. Generate a fresh backup code.','Пароль змінено. Створи новий резервний код.'):t('Saved.','Збережено.'));
+    });
+  };
+  document.body.append(box);box.showModal();
+  if(forgot||deleting)draw();else await perform(async()=>{await refresh();note('')});
 }
