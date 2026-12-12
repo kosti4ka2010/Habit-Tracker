@@ -157,7 +157,7 @@ function validUsername(value) {
 }
 
 function validPassword(value) {
-  return typeof value === 'string' && [...value].length >= 20 &&
+  return typeof value === 'string' && [...value].length >= 8 &&
     [...value].length <= 128 && encoder.encode(value).length <= 512;
 }
 
@@ -464,13 +464,23 @@ async function accountAction(env,request,b){
     if(!validPassword(b.next))return fail('invalid_fields');
     const manual=action==='password';
     const field=action==='recover'?'recovery_hash':'reset_hash';
-    const digest=manual?null:await proof(env,id,action,b.code);
+    let digest=manual?null:await proof(env,id,action,b.code);
+    // A provisioned, high-entropy recovery token has a time limit. Only
+    // its per-account SHA-256 digest is stored. Keep existing codes valid.
+    const timed=action==='recover' && sec?.recovery_hash?.startsWith('v2:');
+    if(timed){
+      const value=String(b.code||'').replace(/[ -]/g,'').toUpperCase();
+      if(!/^[0-9A-F]{64}$/.test(value))return fail('bad_code');
+      const expiry=sec.recovery_hash.split(':')[1];
+      if(!/^[0-9]{10}$/.test(expiry))return fail('bad_code');
+      digest='v2:'+expiry+':'+await sha256Hex('recovery-v2:'+id+':'+value);
+    }
     if(!manual&&(!sec||sec[field]!==digest))return fail('bad_code');
     const hash=await hashPassword(b.next,env.AUTH_PASSWORD_PEPPER);
     const update=manual?
       db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND ${live}`).bind(hash,id,check.hash,id,session):
       db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND EXISTS(SELECT 1 FROM account_security
-        WHERE user_id=? AND ${field}=? ${action==='reset'?'AND reset_until>unixepoch()':''})`).bind(hash,id,id,digest);
+        WHERE user_id=? AND ${field}=? ${action==='reset'?'AND reset_until>unixepoch()':timed?'AND CAST(substr(recovery_hash,4,10) AS INTEGER)>unixepoch()':''})`).bind(hash,id,id,digest);
     // Only the winner of this conditional update can invalidate sessions and proofs.
     const result=await db.batch([update,
       db.prepare(`DELETE FROM sessions WHERE user_id=? AND ${keyed} ${manual?'AND token_hash<>?':''}`)
