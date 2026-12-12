@@ -10,8 +10,8 @@ function cloudMeta(){try{const m=JSON.parse(localStorage.getItem(cloudMetaKey)||
 function setCloudMeta(revision,base){try{localStorage.setItem(cloudMetaKey,JSON.stringify({userId:activeCloudProfile,revision,base}));return true}catch{cloud.paused=true;cloudStatus(ct('Storage full. Sync paused; export a backup.','Сховище заповнене. Синхронізацію призупинено; експортуй копію.'));return false}}
 function cloudStatus(s){cloud.status=s;const el=document.getElementById('ht-cloud-status');if(el)el.textContent=s}
 function cloudRerender(){if(tab==='settings'&&['','account','owner'].includes(settingsSection))render()}
-async function cloudCall(path,body){const headers={};if(body)headers['Content-Type']='application/json';if(path==='sync'||path.split('?')[0]==='admin')headers['X-HT-Account']=activeCloudProfile||cloud.user?.id||'';const res=await fetch('/api/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers,body:body?JSON.stringify(body):undefined});const data=await res.json();if(!res.ok||!data.ok){const e=new Error(data.error||'request_failed');e.status=res.status;e.data=data;throw e}return data}
-function cloudError(e){const codes={invalid_credentials:['Incorrect username or password.','Неправильний логін або пароль.'],invalid_invitation:['Invitation code rejected.','Код запрошення відхилено.'],username_unavailable:['Username unavailable.','Логін зайнято.'],invalid_fields:['Check the fields.','Перевір поля.'],try_later:['Too many attempts. Try later.','Забагато спроб. Спробуй пізніше.'],not_authenticated:['Sign in again; local data is safe.','Увійди знову; локальні дані збережені.'],payload_too_large:['Cloud snapshot exceeds 1 MiB; export a local backup.','Копія перевищує 1 МіБ; експортуй локальну копію.'],invalid_snapshot:['Data validation failed; nothing uploaded.','Дані не пройшли перевірку; нічого не завантажено.'],revision_conflict:['Newer cloud copy detected; retry sync.','У хмарі новіша копія; повтори синхронізацію.'],account_mismatch:['Account changed; sign in again. No data was transferred.','Акаунт змінився; увійди знову. Дані не передано.']};return codes[e.message]?ct(...codes[e.message]):ct('Cloud unavailable; local data is unchanged.','Хмара недоступна; локальні дані не змінено.')}
+async function cloudCall(path,body){const headers={};if(body)headers['Content-Type']='application/json';if(path.split('?')[0]==='sync'||path.split('?')[0]==='admin')headers['X-HT-Account']=activeCloudProfile||cloud.user?.id||'';const res=await fetch('/api/'+path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers,body:body?JSON.stringify(body):undefined});const data=await res.json();if(!res.ok||!data.ok){const e=new Error(data.error||'request_failed');e.status=res.status;e.data=data;throw e}return data}
+function cloudError(e){const codes={invalid_credentials:['Incorrect username or password.','Неправильний логін або пароль.'],invalid_invitation:['Invitation code rejected.','Код запрошення відхилено.'],username_unavailable:['Username unavailable.','Логін зайнято.'],invalid_fields:['Check the fields.','Перевір поля.'],try_later:['Too many attempts. Try later.','Забагато спроб. Спробуй пізніше.'],not_authenticated:['Sign in again; local data is safe.','Увійди знову; локальні дані збережені.'],payload_too_large:['Cloud snapshot exceeds 1.5 MiB; export a local backup.','Копія перевищує 1,5 МіБ; експортуй локальну копію.'],invalid_snapshot:['Data validation failed; nothing uploaded.','Дані не пройшли перевірку; нічого не завантажено.'],revision_conflict:['Newer cloud copy detected; retry sync.','У хмарі новіша копія; повтори синхронізацію.'],account_mismatch:['Account changed; sign in again. No data was transferred.','Акаунт змінився; увійди знову. Дані не передано.']};return codes[e.message]?ct(...codes[e.message]):ct('Cloud unavailable; local data is unchanged.','Хмара недоступна; локальні дані не змінено.')}
 function cloudProfileExists(id){return localStorage.getItem('habit-tracker-v1:'+id)!==null}
 function cloudSwitch(id){if(id&&!/^[0-9a-f-]{36}$/.test(id))throw Error('Invalid profile');if(id)localStorage.setItem(CLOUD_PROFILE_POINTER,id);else localStorage.removeItem(CLOUD_PROFILE_POINTER);location.reload()}
 function cloudLocalPrefs(p){return normalizePrefs({...p,...Object.fromEntries(cloudDevicePrefs.map(k=>[k,prefs[k]]))})}
@@ -40,7 +40,7 @@ async function cloudSync(force=null){
  cloud.busy=true;cloudStatus(ct('Syncing…','Синхронізація…'));
  try{
   const meta=cloudMeta();if(!meta){cloud.paused=true;throw Error('No trusted sync base')}
-  const remote=await cloudCall('sync');const local=snapshotNow();
+  const remote=await pullChanges(meta);const local=snapshotNow();
   if(remote.snapshot&&!validCloudSnapshot(remote.snapshot))throw Error('invalid_snapshot');
   if(remote.revision<meta.revision)throw Error('Cloud revision went backwards');
   const remoteData=remote.snapshot||meta.base;
@@ -51,7 +51,7 @@ async function cloudSync(force=null){
   // Do not overwrite edits made while the network request was in flight.
   if(cloud.paused||!htEqual(snapshotNow(),local))throw Error('revision_conflict');
   let revision=remote.revision;
-  if(!remote.snapshot||!htEqual(next,remote.snapshot)){const r=await cloudCall('sync',{baseRevision:remote.revision,snapshot:next});revision=r.revision}
+  if(!remote.snapshot||!htEqual(next,remote.snapshot)){const r=await pushChanges(remote,next);revision=r.revision}
   if(cloud.paused||localStorage.getItem(CLOUD_PROFILE_POINTER)!==activeCloudProfile)throw Error('Local profile changed');
   if(!htEqual(snapshotNow(),local)){
    const concurrent=htMerge(local,snapshotNow(),next);
@@ -61,7 +61,7 @@ async function cloudSync(force=null){
   }
   if(cloud.paused)throw Error('Local data changed in another tab');
   if(!cloudSaveSnapshot(next)){cloud.paused=true;throw Error('Local write failed')}
-  if(!setCloudMeta(revision,next))return;
+  if((revision!==meta.revision||!htEqual(next,meta.base))&&!setCloudMeta(revision,next))return;
   cloud.conflict=null;cloudStatus(ct('Synced · revision '+revision,'Синхронізовано · ревізія '+revision));cloudRerender();return true;
  }catch(e){if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;cloudRerender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
 }
@@ -164,3 +164,85 @@ function bindCloudPullRefresh(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
 }
 
+
+// Delta v2: [path,value] sets a property; [path] removes an object key.
+// Apply only to a detached JSON tree at the exact acknowledged revision.
+function applyDelta(tree, ops) {
+  if (!Array.isArray(ops) || !ops.length || ops.length>4096) throw Error('invalid_snapshot');
+  for (const op of ops) {
+    if (!Array.isArray(op) || ![1,2].includes(op.length)) throw Error('invalid_snapshot');
+    const path=op[0];
+    if (!Array.isArray(path) || !path.length || path.length>32 ||
+        !['data','preferences'].includes(path[0])) throw Error('invalid_snapshot');
+    let target=tree;
+    for (let i=0;i<path.length;i++) {
+      const key=path[i];
+      if (!target || typeof target!=='object') throw Error('invalid_snapshot');
+      if (Array.isArray(target)) {
+        if (!Number.isInteger(key) || key<0 || key>=target.length) throw Error('invalid_snapshot');
+      } else if (typeof key!=='string' || key.length>1000 ||
+                 ['__proto__','constructor','prototype'].includes(key)) throw Error('invalid_snapshot');
+      if (i<path.length-1) {
+        if (!Object.hasOwn(target,key)) throw Error('invalid_snapshot');
+        target=target[key];
+      } else if (op.length===2) {
+        target[key]=op[1];
+      } else {
+        if (Array.isArray(target) || !Object.hasOwn(target,key)) throw Error('invalid_snapshot');
+        delete target[key];
+      }
+    }
+  }
+  return tree;
+}
+
+function diffSnapshot(base,next) {
+  const ops=[];
+  function visit(a,b,path) {
+    if (a===b || ops.length>4096) return;
+    if (!a || !b || typeof a!=='object' || typeof b!=='object' ||
+        Array.isArray(a)!==Array.isArray(b) || (Array.isArray(a) && a.length!==b.length)) {
+      ops.push([path,b]);
+    } else if (Array.isArray(a)) {
+      for(let i=0;i<a.length;i++) visit(a[i],b[i],[...path,i]);
+    } else {
+      for(const k of htKeys(a,b)) {
+        if (!htOwn(b,k)) ops.push([[...path,k]]);
+        else visit(a[k],b[k],[...path,k]);
+        if(ops.length>4096) break;
+      }
+    }
+  }
+  visit(base,next,[]);
+  return ops;
+}
+
+async function pullChanges(meta) {
+  const result=await cloudCall('sync?since='+meta.revision);
+  if (result.unchanged && result.revision===meta.revision && meta.revision>0)
+    return {...result,snapshot:meta.base};
+  if (result.delta) {
+    if (result.revision===meta.revision+1) {
+      try {
+        const snapshot=applyDelta(htClone(meta.base),result.delta);
+        if (validCloudSnapshot(snapshot)) return {...result,snapshot};
+      } catch { /* retry with the complete legacy snapshot */ }
+    }
+    return cloudCall('sync');
+  }
+  return result;
+}
+
+async function pushChanges(remote,next) {
+  const baseRevision=remote.revision;
+  const snapshot=htClone(next);
+  if(remote.protocol===2 && remote.snapshot && baseRevision>0) {
+    const delta=diffSnapshot(remote.snapshot,snapshot);
+    if(delta.length && delta.length<=4096) {
+      const bytes=new TextEncoder().encode(JSON.stringify(delta)).length;
+      if(bytes<=131072 && bytes<new TextEncoder().encode(JSON.stringify(snapshot)).length)
+        return cloudCall('sync',{baseRevision,delta});
+    }
+  }
+  return cloudCall('sync',{baseRevision,snapshot});
+}
