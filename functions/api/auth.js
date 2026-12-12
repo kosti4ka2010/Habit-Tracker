@@ -1,7 +1,8 @@
+import { scrypt } from 'node:crypto';
 const COOKIE = '__Host-ht_session';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const RATE_WINDOW_SECONDS = 15 * 60;
-const PASSWORD_ITERATIONS = 210000;
+const SCRYPT_OPTIONS = Object.freeze({ N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
 const MAX_USERNAME_ATTEMPTS = 8;
 const MAX_IP_ATTEMPTS = 30;
 const encoder = new TextEncoder();
@@ -67,37 +68,27 @@ async function secretMatches(candidate, expected) {
   return constantTimeEqual(a, b);
 }
 
-async function derivePassword(password, pepper, salt, iterations = PASSWORD_ITERATIONS) {
-  const material = await crypto.subtle.importKey(
-    'raw', encoder.encode(password + '\u0000' + pepper), 'PBKDF2', false, ['deriveBits']
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, 256
-  );
-  return new Uint8Array(bits);
+async function derivePassword(password, pepper, salt) {
+  const material = encoder.encode(password + '\u0000' + pepper);
+  return new Uint8Array(await new Promise((resolve, reject) => {
+    scrypt(material, salt, 32, SCRYPT_OPTIONS, (error, derived) => error ? reject(error) : resolve(derived));
+  }));
 }
 
 async function hashPassword(password, pepper) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const derived = await derivePassword(password, pepper, salt);
-  return ['pbkdf2-sha256', PASSWORD_ITERATIONS, base64url(salt), base64url(derived)].join('$');
+  return ['scrypt-v1', '32768,8,3', base64url(salt), base64url(derived)].join('$');
 }
 
 async function verifyPassword(password, stored, pepper) {
   const parts = typeof stored === 'string' ? stored.split('$') : [];
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2-sha256') return false;
-  const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
+  if (parts.length !== 4 || parts[0] !== 'scrypt-v1' || parts[1] !== '32768,8,3') return false;
   let salt, expected;
-  try {
-    salt = fromBase64url(parts[2]);
-    expected = fromBase64url(parts[3]);
-  } catch {
-    return false;
-  }
+  try { salt = fromBase64url(parts[2]); expected = fromBase64url(parts[3]); }
+  catch { return false; }
   if (salt.length !== 16 || expected.length !== 32) return false;
-  const actual = await derivePassword(password, pepper, salt, iterations);
-  return constantTimeEqual(actual, expected);
+  return constantTimeEqual(await derivePassword(password, pepper, salt), expected);
 }
 
 async function newSession(db, userId) {
@@ -175,11 +166,28 @@ function sameOrigin(request) {
   return request.headers.get('Sec-Fetch-Site') !== 'cross-site';
 }
 
+async function limitedText(request, maxBytes) {
+  if (!request.body || Number(request.headers.get('Content-Length') || 0) > maxBytes) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0, value = '';
+  try {
+    while (true) {
+      const {done, value:chunk} = await reader.read();
+      if (done) break;
+      size += chunk.byteLength;
+      if (size > maxBytes) { await reader.cancel(); return null; }
+      value += decoder.decode(chunk, {stream:true});
+    }
+    return value + decoder.decode();
+  } catch { return null; } finally { reader.releaseLock(); }
+}
+
 async function readBody(request) {
   const type = request.headers.get('Content-Type') || '';
   if (!type.toLowerCase().startsWith('application/json')) return null;
-  const raw = await request.text();
-  if (raw.length > 8192) return null;
+  const raw = await limitedText(request, 8192);
+  if (raw === null) return null;
   try {
     const body = JSON.parse(raw);
     return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
@@ -263,15 +271,19 @@ export async function onRequest({ request, env }) {
       const passwordHash = await hashPassword(body.password, env.AUTH_PASSWORD_PEPPER);
       const userId = crypto.randomUUID();
       const now = Math.floor(Date.now() / 1000);
+      const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256Hex(token);
       try {
-        await env.DB.prepare(
-          'INSERT INTO users (id, username, display_name, password_hash, role, created_at) ' +
-          "VALUES (?, ?, ?, ?, 'user', ?)"
-        ).bind(userId, username, displayName, passwordHash, now).run();
-      } catch {
-        return json({ ok: false, error: 'username_unavailable' }, 409);
+        // D1 batch is transactional: no partially registered account or session.
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, \'user\', ?)').bind(userId, username, displayName, passwordHash, now),
+          env.DB.prepare('INSERT INTO sync_accounts (user_id, revision) VALUES (?, 0)').bind(userId),
+          env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(tokenHash, userId, now, now + SESSION_SECONDS)
+        ]);
+      } catch (error) {
+        if (/UNIQUE constraint failed: users\.username/i.test(error?.message || '')) return json({ ok: false, error: 'username_unavailable' }, 409);
+        throw error;
       }
-      const token = await newSession(env.DB, userId);
       return json({
         ok: true,
         user: { id: userId, username, display_name: displayName, role: 'user' }
@@ -300,15 +312,10 @@ export async function onRequest({ request, env }) {
         display_name: user.display_name, role: user.role
       }
     }, 200, sessionCookie(token));
-   } catch (error) {
-    console.error(
-      'Auth request failed',
-      /iteration|PBKDF2/i.test(error?.message || '')
-        ? 'PBKDF2 iteration error'
-        : error?.name === 'NotSupportedError'
-          ? 'NotSupportedError'
-          : 'Unexpected server error'
-    );
+  } catch (error) {
+    console.error('Auth request failed', error?.name === 'NotSupportedError' ? 'crypto_not_supported' : 'unexpected_error');
     return json({ ok: false, error: 'server_unavailable' }, 503);
   }
 }
+
+export { json, currentUser, sameOrigin, limitedText };
