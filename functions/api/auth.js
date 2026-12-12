@@ -97,15 +97,16 @@ async function verifyPassword(password, stored, pepper) {
   return constantTimeEqual(await derivePassword(password, pepper, salt), expected);
 }
 
-async function newSession(db, userId) {
+async function newSession(db, userId, expectedHash) {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + SESSION_SECONDS;
   await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
-  await db.prepare(
-    'INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'
-  ).bind(tokenHash, userId, now, expires).run();
+  const added=await db.prepare(
+    'INSERT INTO sessions (token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=?'
+  ).bind(tokenHash,now,expires,userId,expectedHash).run();
+  if(!added.meta.changes)throw Error('account_changed');
   return token;
 }
 
@@ -230,6 +231,7 @@ export async function onRequest({ request, env }) {
   }
 
   try {
+    if (body.action.startsWith('account_'))return await accountAction(env,request,body);
     if (body.action === 'logout') {
       const token = cookieValue(request, COOKIE);
       if (token && /^[A-Za-z0-9_-]{40,50}$/.test(token)) {
@@ -321,7 +323,7 @@ export async function onRequest({ request, env }) {
       return json({ ok: false, error: 'invalid_credentials' }, 401);
     }
 
-    const token = await newSession(env.DB, user.id);
+    const token = await newSession(env.DB, user.id, user.password_hash);
     return json({
       ok: true,
       user: {
@@ -336,3 +338,146 @@ export async function onRequest({ request, env }) {
 }
 
 export { json, currentUser, sameOrigin, limitedText };
+
+// Beta 2. No changes to the original users/sessions schema.
+const fail=(error,status=400)=>json({ok:false,error},status);
+const mailReady=env=>!!(env.RESEND_API_KEY && env.MAIL_FROM);
+const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  n=>n.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{8}/g).join('-');
+const proof=(env,id,kind,code)=>sha256Hex(JSON.stringify([env.AUTH_PASSWORD_PEPPER,id,kind,
+  String(code||'').replace(/[ -]/g,'').toUpperCase()]));
+const sessionKey=request=>sha256Hex(cookieValue(request,COOKIE)||'');
+const limited=async(env,req,key)=>applyRateLimit(env.DB,req,'account:'+key,env.AUTH_PASSWORD_PEPPER);
+export async function recheckPassword(env,req,user,password){
+  if(await limited(env,req,'reauth:'+user.id))return {error:fail('try_later',429)};
+  const row=await env.DB.prepare('SELECT password_hash FROM users WHERE id=?').bind(user.id).first();
+  if(!row||!validPassword(password)||!await verifyPassword(password,row.password_hash,env.AUTH_PASSWORD_PEPPER))
+    return {error:fail('wrong_password',403)};
+  return {hash:row.password_hash,session:await sessionKey(req)};
+}
+async function sendCode(env,to,kind,code){
+  const purpose=kind==='verify'?'Verify your email':'Reset your password';
+  const result=await fetch('https://api.resend.com/emails',{
+    method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({from:env.MAIL_FROM,to:[to],subject:'Habit Tracker · '+purpose,
+      text:purpose+' in Habit Tracker. Enter this code in the app within 15 minutes:\n\n'+code+
+        '\n\nDo not share this code. If you did not request it, ignore this message.'}),
+    signal:AbortSignal.timeout(8000)
+  });
+  if(!result.ok)throw Error('delivery_failed');
+}
+async function ensureAccounts(db){
+  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_security'").first())return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS account_security(
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT UNIQUE COLLATE NOCASE, pending TEXT, verify_hash TEXT, verify_until INTEGER,
+    reset_hash TEXT, reset_until INTEGER, recovery_hash TEXT,
+    verify_sent INTEGER, reset_sent INTEGER)`).run();
+}
+async function accountAction(env,request,b){
+  const db=env.DB, action=b.action.slice(8);
+  if(request.headers.get('Origin')!==new URL(request.url).origin)return fail('invalid_request',403);
+  const publicAction=['request','reset','recover'].includes(action);
+  let user,session;
+  if(publicAction){
+    if(!validUsername(b.username))return fail('invalid_fields');
+    if(await limited(env,request,action+':'+b.username.toLowerCase()))return fail('try_later',429);
+    if(action==='request'&&!mailReady(env))return fail('mail_offline',503);
+    user=await db.prepare('SELECT id,username FROM users WHERE username=?').bind(b.username).first();
+    if(!user)return action==='request'?json({ok:true}):fail('bad_code');
+  }else{
+    user=await currentUser(db,request);
+    if(!user||user.id!==b.account)return fail('not_authenticated',401);
+    session=await sessionKey(request);
+  }
+  const id=user.id;
+  await ensureAccounts(db);
+  const sec=await db.prepare('SELECT * FROM account_security WHERE user_id=?').bind(id).first();
+  const run=(sql,...args)=>db.prepare(sql).bind(...args).run();
+  const ok=()=>json({ok:true});
+  const done=r=>r.meta.changes?ok():fail('account_changed',409);
+  const live="EXISTS(SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>unixepoch())";
+  const keyed="EXISTS(SELECT 1 FROM users WHERE id=? AND password_hash=?)";
+  if(action==='info'){
+    const rows=await db.prepare('SELECT token_hash,created_at,expires_at FROM sessions WHERE user_id=? AND expires_at>unixepoch() ORDER BY created_at DESC').bind(id).all();
+    const sessions=await Promise.all(rows.results.map(async r=>({key:await sha256Hex('sid:'+r.token_hash),
+      current:r.token_hash===session,start:r.created_at,end:r.expires_at})));
+    return json({ok:true,user,email:sec?.email||null,backup:!!sec?.recovery_hash,mail:mailReady(env),sessions});
+  }
+  if(action==='sessions'){
+    if(b.key==="others"){await run(`DELETE FROM sessions WHERE user_id=? AND token_hash<>? AND ${live}`,id,session,id,session);return ok()}
+    const rows=await db.prepare('SELECT token_hash FROM sessions WHERE user_id=? AND token_hash<>?').bind(id,session).all();
+    for(const r of rows.results)if(await sha256Hex('sid:'+r.token_hash)===b.key)
+      return done(await run(`DELETE FROM sessions WHERE user_id=? AND token_hash=? AND ${live}`,id,r.token_hash,id,session));
+    return fail('account_changed',409);
+  }
+  if(action==='profile'){
+    const name=typeof b.name==='string'?b.name.trim().replace(/\s+/g,' '):'';
+    if(!name||[...name].length>60)return fail('invalid_fields');
+    return done(await run(`UPDATE users SET display_name=? WHERE id=? AND ${live}`,name,id,id,session));
+  }
+  if(action==='verify'){
+    if(await limited(env,request,'verify:'+id))return fail('try_later',429);
+    try{
+      const r=await run(`UPDATE account_security SET email=pending,pending=NULL,verify_hash=NULL,verify_until=NULL,
+        reset_hash=NULL,reset_until=NULL WHERE user_id=? AND pending IS NOT NULL AND verify_hash=? AND verify_until>unixepoch() AND ${live}`,
+        id,await proof(env,id,'verify',b.code),id,session);
+      return r.meta.changes?ok():fail('bad_code');
+    }catch(e){if(String(e).includes('UNIQUE'))return fail('email_taken');throw e}
+  }
+  let check;
+  if(['backup','password','email'].includes(action)){
+    check=await recheckPassword(env,request,user,b.password);
+    if(check.error)return check.error;
+  }
+  if(action==='backup'){
+    const code=randomCode();
+    const changed=await run(`INSERT INTO account_security(user_id,recovery_hash)
+      SELECT ?,? WHERE ${keyed} AND ${live}
+      ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash`,
+      id,await proof(env,id,'recover',code),id,check.hash,id,session);
+    return changed.meta.changes?json({ok:true,code}):fail('account_changed',409);
+  }
+  if(action==='email'||action==='request'){
+    if(!mailReady(env))return fail('mail_offline',503);
+    const verify=action==='email';
+    const email=verify?String(b.email||'').trim().toLowerCase():sec?.email;
+    if(!verify&&!email)return ok();
+    if(email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))return fail('invalid_fields');
+    const kind=verify?'verify':'reset',code=randomCode(),digest=await proof(env,id,kind,code);
+    const result=verify?await run(`INSERT INTO account_security(user_id,pending,verify_hash,verify_until,verify_sent)
+      SELECT ?,?,?,unixepoch()+900,unixepoch() WHERE ${keyed} AND ${live}
+      ON CONFLICT(user_id) DO UPDATE SET pending=excluded.pending,verify_hash=excluded.verify_hash,
+      verify_until=excluded.verify_until,verify_sent=excluded.verify_sent WHERE COALESCE(verify_sent,0)<=unixepoch()-60`,
+      id,email,digest,id,check.hash,id,session):
+      await run(`UPDATE account_security SET reset_hash=?,reset_until=unixepoch()+900,reset_sent=unixepoch()
+        WHERE user_id=? AND email=? AND COALESCE(reset_sent,0)<=unixepoch()-60`,digest,id,email);
+    if(!result.meta.changes)return verify?fail('try_later',429):ok();
+    try{await sendCode(env,email,kind,code)}
+    catch{
+      await run(`UPDATE account_security SET ${kind}_hash=NULL,${kind}_sent=NULL WHERE user_id=? AND ${kind}_hash=?`,id,digest);
+      if(verify)return fail('mail_failed',503);
+    }
+    return ok();
+  }
+  if(['password','reset','recover'].includes(action)){
+    if(!validPassword(b.next))return fail('invalid_fields');
+    const manual=action==='password';
+    const field=action==='recover'?'recovery_hash':'reset_hash';
+    const digest=manual?null:await proof(env,id,action,b.code);
+    if(!manual&&(!sec||sec[field]!==digest))return fail('bad_code');
+    const hash=await hashPassword(b.next,env.AUTH_PASSWORD_PEPPER);
+    const update=manual?
+      db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND ${live}`).bind(hash,id,check.hash,id,session):
+      db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND EXISTS(SELECT 1 FROM account_security
+        WHERE user_id=? AND ${field}=? ${action==='reset'?'AND reset_until>unixepoch()':''})`).bind(hash,id,id,digest);
+    // Only the winner of this conditional update can invalidate sessions and proofs.
+    const result=await db.batch([update,
+      db.prepare(`DELETE FROM sessions WHERE user_id=? AND ${keyed} ${manual?'AND token_hash<>?':''}`)
+        .bind(id,id,hash,...(manual?[session]:[])),
+      db.prepare(`UPDATE account_security SET pending=NULL,verify_hash=NULL,reset_hash=NULL,recovery_hash=NULL
+        WHERE user_id=? AND ${keyed}`).bind(id,id,hash)]);
+    return result[0].meta.changes?ok():fail(manual?'account_changed':'bad_code');
+  }
+  return fail('invalid_request');
+}

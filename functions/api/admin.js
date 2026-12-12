@@ -1,4 +1,4 @@
-import { json, currentUser, sameOrigin, limitedText, invitationDigest, invitationsReady } from './auth.js';
+import { recheckPassword, json, currentUser, sameOrigin, limitedText, invitationDigest, invitationsReady } from './auth.js';
 // Owner-only account metadata and session revocation; no habit contents or credentials.
 const PAGE_SIZE = 50;
 export async function onRequest({request,env}) {
@@ -13,8 +13,22 @@ export async function onRequest({request,env}) {
     const now=Math.floor(Date.now()/1000);
     if(request.method==='POST'){
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json')||request.headers.get('Origin')!==new URL(request.url).origin)return json({ok:false,error:'invalid_request'},403);
-      const raw=await limitedText(request,1024);
+      const raw=await limitedText(request,4096);
       let body;try{body=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_request'},400)}
+      if(body?.action==='delete_user'){
+        if(typeof body.id!=='string'||typeof body.confirm!=='string'||body.id===user.id)
+          return json({ok:false,error:'invalid_request'},400);
+        const check=await recheckPassword(env,request,user,body.password);
+        if(check.error)return check.error;
+        // Bind both identity and login to prevent deleting a replacement account.
+        const removed=await env.DB.prepare(`DELETE FROM users
+          WHERE id=? AND username=? COLLATE BINARY AND role='user' AND id<>?
+          AND EXISTS(SELECT 1 FROM users WHERE role='owner' AND id=? AND password_hash=?)
+          AND EXISTS(SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>unixepoch())`)
+          .bind(body.id,body.confirm,user.id,user.id,check.hash,user.id,check.session).run();
+        if(!removed.meta.changes)return json({ok:false,error:'target_changed'},409);
+        return json({ok:true,deleted:true});
+      }
       if(body?.action==='create_invitation')return await issueInvite(env.DB,user.id,body);
       if(body?.action==='revoke_invitation')return await revokeInvite(env.DB,user.id,body.id);
       if(!body||body.action!=='revoke_sessions'||typeof body.username!=='string'||!/^[a-z0-9_]{3,32}$/.test(body.username))return json({ok:false,error:'invalid_request'},400);
@@ -28,7 +42,7 @@ export async function onRequest({request,env}) {
     if(new URL(request.url).searchParams.get('view')==='invitations')
       return await listInvites(env.DB,offset);
     const counts=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM users) AS accounts, (SELECT COUNT(*) FROM sessions WHERE expires_at>?) AS active_sessions, (SELECT COUNT(DISTINCT user_id) FROM sync_records WHERE deleted=0 AND collection='preferences' AND record_key='__snapshot_v1') AS synced_accounts").bind(now).first();
-    const rows=await env.DB.prepare("SELECT u.username,u.display_name,u.role,(SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>?) AS active_sessions,EXISTS(SELECT 1 FROM sync_records r WHERE r.user_id=u.id AND r.collection='preferences' AND r.record_key='__snapshot_v1' AND r.deleted=0) AS has_sync FROM users u ORDER BY u.created_at DESC,u.username LIMIT ? OFFSET ?").bind(now,PAGE_SIZE+1,offset).all();
+    const rows=await env.DB.prepare("SELECT u.id,u.username,u.display_name,u.role,(SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>?) AS active_sessions,EXISTS(SELECT 1 FROM sync_records r WHERE r.user_id=u.id AND r.collection='preferences' AND r.record_key='__snapshot_v1' AND r.deleted=0) AS has_sync FROM users u ORDER BY u.created_at DESC,u.username LIMIT ? OFFSET ?").bind(now,PAGE_SIZE+1,offset).all();
     return json({ok:true,counts,users:rows.results.slice(0,PAGE_SIZE),has_more:rows.results.length>PAGE_SIZE});
   }catch{return json({ok:false,error:'server_unavailable'},503)}
 }
