@@ -2,14 +2,16 @@ import { json, currentUser, sameOrigin, limitedText } from './auth.js';
 
 // One versioned snapshot per account. Existing D1 schema; no new tables.
 const KEY = '__snapshot_v1';
-const MAX_BYTES = 1024 * 1024;
+const MAX_SNAPSHOT = 1536 * 1024;
+const MAX_BYTES = MAX_SNAPSHOT + 4096;
+const DELTA_KEY = '__delta_v2';
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 const plain = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 function safeTree(root) {
   const stack = [[root,0]]; let n = 0;
   while (stack.length) {
     const [v,d] = stack.pop();
-    if (++n > 180000 || d > 32) return false;
+    if (++n > 1000000 || d > 32) return false;
     if (typeof v === 'string' && v.length > 100000) return false;
     if (v && typeof v === 'object') for (const k of Object.keys(v)) {
       if (forbidden.has(k) || k.length > 1000) return false;
@@ -25,6 +27,55 @@ async function readSnapshot(db, uid) {
   const row = await db.prepare("SELECT revision, payload FROM sync_records WHERE user_id=? AND collection='preferences' AND record_key=? AND deleted=0").bind(uid, KEY).first();
   return row ? {revision:row.revision,snapshot:JSON.parse(row.payload)} : {revision:0,snapshot:null};
 }
+
+// Delta v2: [path,value] sets a property; [path] removes an object key.
+// Apply only to a detached JSON tree at the exact acknowledged revision.
+function applyDelta(tree, ops) {
+  if (!Array.isArray(ops) || !ops.length || ops.length>4096) throw Error('invalid_snapshot');
+  for (const op of ops) {
+    if (!Array.isArray(op) || ![1,2].includes(op.length)) throw Error('invalid_snapshot');
+    const path=op[0];
+    if (!Array.isArray(path) || !path.length || path.length>32 ||
+        !['data','preferences'].includes(path[0])) throw Error('invalid_snapshot');
+    let target=tree;
+    for (let i=0;i<path.length;i++) {
+      const key=path[i];
+      if (!target || typeof target!=='object') throw Error('invalid_snapshot');
+      if (Array.isArray(target)) {
+        if (!Number.isInteger(key) || key<0 || key>=target.length) throw Error('invalid_snapshot');
+      } else if (typeof key!=='string' || key.length>1000 ||
+                 ['__proto__','constructor','prototype'].includes(key)) throw Error('invalid_snapshot');
+      if (i<path.length-1) {
+        if (!Object.hasOwn(target,key)) throw Error('invalid_snapshot');
+        target=target[key];
+      } else if (op.length===2) {
+        target[key]=op[1];
+      } else {
+        if (Array.isArray(target) || !Object.hasOwn(target,key)) throw Error('invalid_snapshot');
+        delete target[key];
+      }
+    }
+  }
+  return tree;
+}
+async function pull(db,uid,since) {
+  // Read revision and payload together. A legacy writer may advance the
+  // revision without writing a delta, so match both user and revision.
+  const row=await db.prepare(`SELECT s.revision,
+    CASE WHEN s.revision=? THEN NULL
+         WHEN s.revision=? THEN COALESCE(
+           (SELECT d.payload FROM sync_records d WHERE d.user_id=s.user_id
+            AND d.collection='preferences' AND d.record_key=?
+            AND d.revision=s.revision AND d.deleted=0),s.payload)
+         ELSE s.payload END AS payload
+    FROM sync_records s WHERE s.user_id=? AND s.collection='preferences'
+    AND s.record_key=? AND s.deleted=0`).bind(since,since+1,DELTA_KEY,uid,KEY).first();
+  if (!row) return {revision:0,snapshot:null};
+  if (row.revision===since) return {revision:since,unchanged:true};
+  const value=JSON.parse(row.payload);
+  return Array.isArray(value) ? {revision:row.revision,delta:value}
+                              : {revision:row.revision,snapshot:value};
+}
 export async function onRequest({request,env}) {
   if (!env?.DB || !env?.AUTH_PASSWORD_PEPPER) return json({ok:false,error:'not_configured'},503);
   if (!['GET','POST'].includes(request.method)) return json({ok:false,error:'invalid_request'},405);
@@ -33,21 +84,57 @@ export async function onRequest({request,env}) {
     const user = await currentUser(env.DB,request);
     if (!user) return json({ok:false,error:'not_authenticated'},401);
     if (request.headers.get('X-HT-Account') !== user.id) return json({ok:false,error:'account_mismatch'},409);
-    if (request.method === 'GET') return json({ok:true,...await readSnapshot(env.DB,user.id)});
+    if (request.method === 'GET') {
+      const rawSince=new URL(request.url).searchParams.get('since');
+      const since=rawSince===null ? -1 : Number(rawSince);
+      if (!Number.isSafeInteger(since) || since < -1 || since >= Number.MAX_SAFE_INTEGER)
+        return json({ok:false,error:'invalid_request'},400);
+      return json({ok:true,protocol:2,...await pull(env.DB,user.id,since)});
+    }
     if (!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json')) return json({ok:false,error:'invalid_request'},400);
     const raw = await limitedText(request, MAX_BYTES);
     if (raw === null) return json({ok:false,error:'payload_too_large'},413);
     let body; try { body = JSON.parse(raw); } catch { return json({ok:false,error:'invalid_request'},400); }
-    if (!plain(body) || !Number.isSafeInteger(body.baseRevision) || body.baseRevision < 0 || body.baseRevision >= Number.MAX_SAFE_INTEGER-1 || !validSnapshot(body.snapshot)) return json({ok:false,error:'invalid_snapshot'},400);
-    const payload = JSON.stringify(body.snapshot);
-    const base = body.baseRevision;
-    // Registration creates this row atomically. No client-supplied user ID is used.
-    const updated = await env.DB.prepare(`INSERT INTO sync_records (user_id,collection,record_key,payload,deleted,revision)
-      SELECT ?, 'preferences', ?, ?, 0, 1 WHERE ?=0 OR EXISTS (SELECT 1 FROM sync_records WHERE user_id=? AND collection='preferences' AND record_key=? AND revision=?)
-      ON CONFLICT(user_id,collection,record_key) DO UPDATE SET payload=excluded.payload,deleted=0,revision=sync_records.revision+1
-      WHERE sync_records.revision=? RETURNING revision`).bind(user.id,KEY,payload,base,user.id,KEY,base,base).first();
-    if (!updated) return json({ok:false,error:'revision_conflict',...await readSnapshot(env.DB,user.id)},409);
-    return json({ok:true,revision:updated.revision});
+    if (!plain(body) || !Number.isSafeInteger(body.baseRevision) || body.baseRevision<0 ||
+        body.baseRevision>=Number.MAX_SAFE_INTEGER-1 || ('snapshot' in body)===('delta' in body))
+      return json({ok:false,error:'invalid_snapshot'},400);
+    const base=body.baseRevision;
+    let snapshot=body.snapshot;
+    const db=env.DB, uid=user.id;
+    if ('delta' in body) {
+      if (!base || new TextEncoder().encode(raw).length>135168)
+        return json({ok:false,error:'invalid_snapshot'},400);
+      const prior=await readSnapshot(db,uid);
+      if(prior.revision!==base) return json({ok:false,error:'revision_conflict'},409);
+      try { snapshot=applyDelta(prior.snapshot,body.delta); }
+      catch { return json({ok:false,error:'invalid_snapshot'},400); }
+    }
+    if(!validSnapshot(snapshot)) return json({ok:false,error:'invalid_snapshot'},400);
+    const payload=JSON.stringify(snapshot);
+    if(new TextEncoder().encode(payload).length>MAX_SNAPSHOT)
+      return json({ok:false,error:'payload_too_large'},413);
+
+    // D1 executes the batch atomically. Both writes check the same base.
+    // Keep just the most recent delta and a full v1-compatible snapshot.
+    const cacheDelta=body.delta
+      ? db.prepare(`INSERT INTO sync_records(user_id,collection,record_key,payload,deleted,revision)
+          SELECT user_id,'preferences',?,?,0,revision+1 FROM sync_records
+          WHERE user_id=? AND collection='preferences' AND record_key=? AND revision=? AND deleted=0
+          ON CONFLICT(user_id,collection,record_key) DO UPDATE SET
+          payload=excluded.payload,revision=excluded.revision,deleted=0`)
+          .bind(DELTA_KEY,JSON.stringify(body.delta),uid,KEY,base)
+      : db.prepare(`DELETE FROM sync_records WHERE user_id=? AND collection='preferences'
+          AND record_key=? AND revision=?`).bind(uid,DELTA_KEY,base);
+    const save=base===0
+      ? db.prepare(`INSERT INTO sync_records(user_id,collection,record_key,payload,deleted,revision)
+          VALUES (?,'preferences',?,?,0,1)
+          ON CONFLICT(user_id,collection,record_key) DO NOTHING`).bind(uid,KEY,payload)
+      : db.prepare(`UPDATE sync_records SET payload=?,revision=revision+1
+          WHERE user_id=? AND collection='preferences' AND record_key=? AND revision=? AND deleted=0`)
+          .bind(payload,uid,KEY,base);
+    const [,written]=await db.batch([cacheDelta,save]);
+    if (!written.meta.changes) return json({ok:false,error:'revision_conflict'},409);
+    return json({ok:true,revision:base+1});
   } catch (error) {
     console.error('Sync request failed',error?.name === 'TypeError'?'type_error':'unexpected_error');
     return json({ok:false,error:'server_unavailable'},503);
