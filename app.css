@@ -334,3 +334,21 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 
 /* Beta 3 — account identity and owner dashboard */
 .ht-profile-card{padding:16px;margin:0 0 12px}.ht-profile-main{display:flex;align-items:center;text-align:left;gap:13px;width:100%;background:transparent;padding:0;border:0;min-height:62px;color:inherit}.ht-profile-avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--line);font-size:28px;font-weight:700;color:var(--ink)}.ht-profile-avatar svg{width:28px;height:28px}.ht-profile-copy{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere}.ht-profile-copy b{font-size:17px;line-height:1.22}.ht-profile-copy small{color:var(--muted);line-height:1.3;font-size:12px}.ht-profile-status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.ht-profile-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.ht-owner-entry{margin:0 0 12px;padding:0 16px}.ht-owner-hero{padding:16px}.ht-owner-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted)}.ht-owner-badge svg{width:18px;height:18px}.ht-owner-hero h2,.ht-owner-users h2{font-size:20px;margin:12px 0 6px}.ht-owner-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.ht-owner-metric{background:var(--line);border-radius:14px;padding:12px 8px;min-width:0;display:flex;flex-direction:column;gap:5px}.ht-owner-metric strong{font-size:clamp(22px,4vw,30px);line-height:1.1}.ht-owner-metric small{font-size:11px;line-height:1.25;overflow-wrap:anywhere;color:var(--muted)}.ht-owner-user{padding:13px 0;border-top:1px solid var(--line)}.ht-owner-user-line{display:flex;align-items:center;gap:10px}.ht-user-avatar{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--line);font-weight:700}.ht-owner-user .ht-revoke{font-size:13px;margin:10px 0 0}.ht-owner-pages{display:flex;align-items:center;gap:9px}.ht-owner-pages button{flex:1;font-size:12px}.ht-owner-pages small{white-space:nowrap;color:var(--muted)}
+/* Owner invitation manager */
+#invitePanel{width:min(94vw,480px);max-height:88dvh;padding:20px;overflow:auto;overflow-wrap:anywhere}
+#invitePanel header,.inv-grid{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#invitePanel h2{margin:0;font-size:22px}
+#invitePanel header button,#invitePanel article button,#invitePanel .inv-grid button,#invitePanel .inv-list>button{background:var(--bg);min-height:42px;padding:8px 13px;border-radius:14px}
+#invitePanel [data-inv=close]{font-size:22px}
+#invitePanel label{display:grid;gap:6px;font-size:13px;margin:12px 0 0;min-width:0}
+#invitePanel .inv-grid>*{flex:1;min-width:0}
+#invitePanel .inv-grid{align-items:flex-end}
+#invitePanel input,#invitePanel select{color:var(--ink);background:var(--bg);width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px;min-height:44px}
+#invitePanel article{border-top:1px solid var(--line);margin-top:12px;padding:14px 0 4px}
+#invitePanel small{display:block;color:var(--muted);font-size:13px;margin:5px 0}
+#invitePanel header small{white-space:nowrap}
+#invitePanel summary{cursor:pointer;padding:12px 0;font-size:14px}
+#invitePanel code{display:block;user-select:all;-webkit-user-select:all;margin:14px 0;font-size:16px}
+#invitePanel .inv-secret{margin:16px 0;background:var(--bg);padding:14px;border-radius:16px}
+#invitePanel .inv-secret button{background:var(--card)}
+#invitePanel [hidden]{display:none!important}
