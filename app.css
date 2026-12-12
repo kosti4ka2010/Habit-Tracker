@@ -325,3 +325,5 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 @media(min-width:1000px) and (max-width:1199px) and (hover:hover) and (pointer:fine){:root[data-desktop-layout=auto]{--desktop-sidebar:190px}:root[data-desktop-layout=auto] main{padding-inline:24px}:root[data-desktop-layout=auto][data-active-tab=today] .today-layout{gap:16px;grid-template-columns:minmax(230px,.9fr) minmax(0,1.2fr)}}
 
 #onboarding .ob-shell{background-color:var(--ob-bg);background-image:radial-gradient(ellipse at 100% 60%,#8888880a,transparent 50%),linear-gradient(154deg,transparent 65%,#88888808 65.5%,transparent 80%);background-repeat:no-repeat}.ob-custom{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;margin:14px 0 0;color:var(--ob-ink)}.ob-custom input{width:48px;height:34px;padding:2px;background:var(--ob-card);border-color:var(--ob-line)}
+
+.cloud-form{display:grid;gap:12px}.cloud-form label{display:grid;gap:6px;font-size:.88rem}.cloud-form input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit}.cloud-form button{margin:0}
