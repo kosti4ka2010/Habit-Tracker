@@ -62,11 +62,17 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-async function secretMatches(candidate, expected) {
-  if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
-  const [a, b] = await Promise.all([sha256(candidate), sha256(expected)]);
-  return constantTimeEqual(a, b);
+
+// The first owner-issued invitation provisions the two tables.
+export async function invitationsReady(db) {
+  return !!(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='invitations'").first());
 }
+export async function invitationDigest(code) {
+  return sha256Hex('habit-invite-v1:' + code.trim().toUpperCase().replace(/[ -]/g,''));
+}
+const usableInvitation = `code_hash=? AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at>unixepoch())
+  AND (SELECT COUNT(*) FROM invitation_uses WHERE invite_id=invitations.id)<max_uses`;
 
 async function derivePassword(password, pepper, salt) {
   const material = encoder.encode(password + '\u0000' + pepper);
@@ -257,10 +263,13 @@ export async function onRequest({ request, env }) {
       const displayName = typeof body.display_name === 'string'
         ? body.display_name.trim().replace(/\s+/g, ' ') : '';
       if (!displayName || [...displayName].length > 60 ||
-          typeof body.invitation !== 'string' || !env.ADMIN_KOSTY_KEY) {
+          typeof body.invitation !== 'string') {
         return json({ ok: false, error: 'invalid_fields' }, 400);
       }
-      if (!(await secretMatches(body.invitation, env.ADMIN_KOSTY_KEY))) {
+      const digest = await invitationDigest(body.invitation);
+      if (!/^HT[A-F0-9]{32}$/.test(body.invitation.trim().toUpperCase().replace(/[ -]/g,'')) ||
+          !(await invitationsReady(env.DB)) ||
+          !(await env.DB.prepare('SELECT id FROM invitations WHERE '+usableInvitation).bind(digest).first())) {
         return json({ ok: false, error: 'invalid_invitation' }, 403);
       }
       const existing = await env.DB.prepare(
@@ -274,12 +283,20 @@ export async function onRequest({ request, env }) {
       const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256Hex(token);
       try {
-        // D1 batch is transactional: no partially registered account or session.
-        await env.DB.batch([
-          env.DB.prepare('INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, \'user\', ?)').bind(userId, username, displayName, passwordHash, now),
-          env.DB.prepare('INSERT INTO sync_accounts (user_id, revision) VALUES (?, 0)').bind(userId),
-          env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(tokenHash, userId, now, now + SESSION_SECONDS)
+        // Recheck capacity, expiry and revocation inside the same transaction.
+        // Losing a race inserts zero rows in every statement.
+        const result = await env.DB.batch([
+          env.DB.prepare(`INSERT INTO users(id,username,display_name,password_hash,role,created_at)
+            SELECT ?,?,?,?,'user',? FROM invitations WHERE ${usableInvitation}`)
+            .bind(userId,username,displayName,passwordHash,now,digest),
+          env.DB.prepare(`INSERT INTO invitation_uses(invite_id,user_id,used_at)
+            SELECT i.id,u.id,unixepoch() FROM invitations i JOIN users u ON u.id=? WHERE i.code_hash=?`)
+            .bind(userId,digest),
+          env.DB.prepare('INSERT INTO sync_accounts(user_id,revision) SELECT id,0 FROM users WHERE id=?').bind(userId),
+          env.DB.prepare('INSERT INTO sessions(token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=?')
+            .bind(tokenHash,now,now+SESSION_SECONDS,userId)
         ]);
+        if (!result[0].meta.changes) return json({ok:false,error:'invalid_invitation'},403);
       } catch (error) {
         if (/UNIQUE constraint failed: users\.username/i.test(error?.message || '')) return json({ ok: false, error: 'username_unavailable' }, 409);
         throw error;
