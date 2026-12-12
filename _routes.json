@@ -1,1 +1,1 @@
-{"version":1,"include":["/api/health"],"exclude":[]}
+{"version":1,"include":["/api/health","/api/auth","/api/sync","/api/admin"],"exclude":[]}

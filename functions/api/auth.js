@@ -1,0 +1,321 @@
+import { scrypt } from 'node:crypto';
+const COOKIE = '__Host-ht_session';
+const SESSION_SECONDS = 30 * 24 * 60 * 60;
+const RATE_WINDOW_SECONDS = 15 * 60;
+const SCRYPT_OPTIONS = Object.freeze({ N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+const MAX_USERNAME_ATTEMPTS = 8;
+const MAX_IP_ATTEMPTS = 30;
+const encoder = new TextEncoder();
+
+function json(body, status = 200, cookie = null) {
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'Pragma': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
+  });
+  if (cookie) headers.set('Set-Cookie', cookie);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function cookieValue(request, name) {
+  const raw = request.headers.get('Cookie') || '';
+  for (const part of raw.split(';')) {
+    const index = part.indexOf('=');
+    if (index >= 0 && part.slice(0, index).trim() === name) {
+      return part.slice(index + 1).trim();
+    }
+  }
+  return null;
+}
+
+function sessionCookie(token, maxAge = SESSION_SECONDS) {
+  return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+}
+
+function base64url(bytes) {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64url(value) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+async function sha256(value) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+}
+
+async function sha256Hex(value) {
+  return Array.from(await sha256(value), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function constantTimeEqual(a, b) {
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) diff |= (a[i] || 0) ^ (b[i] || 0);
+  return diff === 0;
+}
+
+async function secretMatches(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
+  const [a, b] = await Promise.all([sha256(candidate), sha256(expected)]);
+  return constantTimeEqual(a, b);
+}
+
+async function derivePassword(password, pepper, salt) {
+  const material = encoder.encode(password + '\u0000' + pepper);
+  return new Uint8Array(await new Promise((resolve, reject) => {
+    scrypt(material, salt, 32, SCRYPT_OPTIONS, (error, derived) => error ? reject(error) : resolve(derived));
+  }));
+}
+
+async function hashPassword(password, pepper) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const derived = await derivePassword(password, pepper, salt);
+  return ['scrypt-v1', '32768,8,3', base64url(salt), base64url(derived)].join('$');
+}
+
+async function verifyPassword(password, stored, pepper) {
+  const parts = typeof stored === 'string' ? stored.split('$') : [];
+  if (parts.length !== 4 || parts[0] !== 'scrypt-v1' || parts[1] !== '32768,8,3') return false;
+  let salt, expected;
+  try { salt = fromBase64url(parts[2]); expected = fromBase64url(parts[3]); }
+  catch { return false; }
+  if (salt.length !== 16 || expected.length !== 32) return false;
+  return constantTimeEqual(await derivePassword(password, pepper, salt), expected);
+}
+
+async function newSession(db, userId) {
+  const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + SESSION_SECONDS;
+  await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
+  await db.prepare(
+    'INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'
+  ).bind(tokenHash, userId, now, expires).run();
+  return token;
+}
+
+async function currentUser(db, request) {
+  const token = cookieValue(request, COOKIE);
+  if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return null;
+  const tokenHash = await sha256Hex(token);
+  const now = Math.floor(Date.now() / 1000);
+  const row = await db.prepare(
+    'SELECT u.id, u.username, u.display_name, u.role ' +
+    'FROM sessions s JOIN users u ON u.id = s.user_id ' +
+    'WHERE s.token_hash = ? AND s.expires_at > ? LIMIT 1'
+  ).bind(tokenHash, now).first();
+  if (!row) {
+    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+    return null;
+  }
+  return { id: row.id, username: row.username, display_name: row.display_name, role: row.role };
+}
+
+async function applyRateLimit(db, request, username, pepper) {
+  const now = Math.floor(Date.now() / 1000);
+  const window = Math.floor(now / RATE_WINDOW_SECONDS);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const [ipHash, usernameHash] = await Promise.all([
+    sha256Hex(pepper + '\u0000ip\u0000' + ip),
+    sha256Hex(pepper + '\u0000user\u0000' + username)
+  ]);
+  const bump = async bucket => {
+    const row = await db.prepare(
+      'INSERT INTO auth_limits (bucket, window, attempts) VALUES (?, ?, 1) ' +
+      'ON CONFLICT(bucket) DO UPDATE SET ' +
+      'attempts = CASE WHEN auth_limits.window = excluded.window ' +
+      'THEN auth_limits.attempts + 1 ELSE 1 END, window = excluded.window ' +
+      'RETURNING attempts'
+    ).bind(bucket, window).first();
+    return Number(row?.attempts || 1);
+  };
+  const [ipAttempts, usernameAttempts] = await Promise.all([
+    bump('ip:' + ipHash), bump('user:' + usernameHash)
+  ]);
+  await db.prepare('DELETE FROM auth_limits WHERE window < ?').bind(window - 96).run();
+  return ipAttempts > MAX_IP_ATTEMPTS || usernameAttempts > MAX_USERNAME_ATTEMPTS;
+}
+
+function validUsername(value) {
+  return typeof value === 'string' && /^[a-zA-Z0-9_]{3,32}$/.test(value);
+}
+
+function validPassword(value) {
+  return typeof value === 'string' && [...value].length >= 20 &&
+    [...value].length <= 128 && encoder.encode(value).length <= 512;
+}
+
+function sameOrigin(request) {
+  const origin = request.headers.get('Origin');
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) return false;
+    } catch {
+      return false;
+    }
+  }
+  return request.headers.get('Sec-Fetch-Site') !== 'cross-site';
+}
+
+async function limitedText(request, maxBytes) {
+  if (!request.body || Number(request.headers.get('Content-Length') || 0) > maxBytes) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0, value = '';
+  try {
+    while (true) {
+      const {done, value:chunk} = await reader.read();
+      if (done) break;
+      size += chunk.byteLength;
+      if (size > maxBytes) { await reader.cancel(); return null; }
+      value += decoder.decode(chunk, {stream:true});
+    }
+    return value + decoder.decode();
+  } catch { return null; } finally { reader.releaseLock(); }
+}
+
+async function readBody(request) {
+  const type = request.headers.get('Content-Type') || '';
+  if (!type.toLowerCase().startsWith('application/json')) return null;
+  const raw = await limitedText(request, 8192);
+  if (raw === null) return null;
+  try {
+    const body = JSON.parse(raw);
+    return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function onRequest({ request, env }) {
+  if (!env?.DB || !env?.AUTH_PASSWORD_PEPPER) {
+    return json({ ok: false, error: 'not_configured' }, 503);
+  }
+
+  if (request.method === 'GET') {
+    try {
+      const user = await currentUser(env.DB, request);
+      const token = cookieValue(request, COOKIE);
+      return json({ ok: true, user }, 200, token && !user ? sessionCookie('', 0) : null);
+    } catch {
+      return json({ ok: false, error: 'server_unavailable' }, 503);
+    }
+  }
+
+  if (request.method !== 'POST') {
+    const response = json({ ok: false, error: 'invalid_request' }, 405);
+    response.headers.set('Allow', 'GET, POST');
+    return response;
+  }
+  if (!sameOrigin(request)) return json({ ok: false, error: 'invalid_request' }, 403);
+
+  const body = await readBody(request);
+  if (!body || typeof body.action !== 'string') {
+    return json({ ok: false, error: 'invalid_request' }, 400);
+  }
+
+  try {
+    if (body.action === 'logout') {
+      const token = cookieValue(request, COOKIE);
+      if (token && /^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+        await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?')
+          .bind(await sha256Hex(token)).run();
+      }
+      return json({ ok: true }, 200, sessionCookie('', 0));
+    }
+
+    if (body.action !== 'login' && body.action !== 'register') {
+      return json({ ok: false, error: 'invalid_request' }, 400);
+    }
+
+    const usernameInput = typeof body.username === 'string' ? body.username.trim() : '';
+    if (!validUsername(usernameInput) || !validPassword(body.password)) {
+      return json({
+        ok: false,
+        error: body.action === 'login' ? 'invalid_credentials' : 'invalid_fields'
+      }, body.action === 'login' ? 401 : 400);
+    }
+
+    const username = usernameInput.toLowerCase();
+    if (await applyRateLimit(env.DB, request, username, env.AUTH_PASSWORD_PEPPER)) {
+      return json({ ok: false, error: 'try_later' }, 429);
+    }
+
+    if (body.action === 'register') {
+      if (cookieValue(request, COOKIE) && await currentUser(env.DB, request)) {
+        return json({ ok: false, error: 'sign_out_first' }, 409);
+      }
+      const displayName = typeof body.display_name === 'string'
+        ? body.display_name.trim().replace(/\s+/g, ' ') : '';
+      if (!displayName || [...displayName].length > 60 ||
+          typeof body.invitation !== 'string' || !env.ADMIN_KOSTY_KEY) {
+        return json({ ok: false, error: 'invalid_fields' }, 400);
+      }
+      if (!(await secretMatches(body.invitation, env.ADMIN_KOSTY_KEY))) {
+        return json({ ok: false, error: 'invalid_invitation' }, 403);
+      }
+      const existing = await env.DB.prepare(
+        'SELECT id FROM users WHERE username = ? LIMIT 1'
+      ).bind(username).first();
+      if (existing) return json({ ok: false, error: 'username_unavailable' }, 409);
+
+      const passwordHash = await hashPassword(body.password, env.AUTH_PASSWORD_PEPPER);
+      const userId = crypto.randomUUID();
+      const now = Math.floor(Date.now() / 1000);
+      const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256Hex(token);
+      try {
+        // D1 batch is transactional: no partially registered account or session.
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO users (id, username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, \'user\', ?)').bind(userId, username, displayName, passwordHash, now),
+          env.DB.prepare('INSERT INTO sync_accounts (user_id, revision) VALUES (?, 0)').bind(userId),
+          env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(tokenHash, userId, now, now + SESSION_SECONDS)
+        ]);
+      } catch (error) {
+        if (/UNIQUE constraint failed: users\.username/i.test(error?.message || '')) return json({ ok: false, error: 'username_unavailable' }, 409);
+        throw error;
+      }
+      return json({
+        ok: true,
+        user: { id: userId, username, display_name: displayName, role: 'user' }
+      }, 201, sessionCookie(token));
+    }
+
+    const user = await env.DB.prepare(
+      'SELECT id, username, display_name, password_hash, role ' +
+      'FROM users WHERE username = ? LIMIT 1'
+    ).bind(username).first();
+
+    if (!user) {
+      const dummySalt = encoder.encode('habit-tracker-dummy-salt').slice(0, 16);
+      await derivePassword(body.password, env.AUTH_PASSWORD_PEPPER, dummySalt);
+      return json({ ok: false, error: 'invalid_credentials' }, 401);
+    }
+    if (!(await verifyPassword(body.password, user.password_hash, env.AUTH_PASSWORD_PEPPER))) {
+      return json({ ok: false, error: 'invalid_credentials' }, 401);
+    }
+
+    const token = await newSession(env.DB, user.id);
+    return json({
+      ok: true,
+      user: {
+        id: user.id, username: user.username,
+        display_name: user.display_name, role: user.role
+      }
+    }, 200, sessionCookie(token));
+  } catch (error) {
+    console.error('Auth request failed', error?.name === 'NotSupportedError' ? 'crypto_not_supported' : 'unexpected_error');
+    return json({ ok: false, error: 'server_unavailable' }, 503);
+  }
+}
+
+export { json, currentUser, sameOrigin, limitedText };
