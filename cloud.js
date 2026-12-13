@@ -38,8 +38,11 @@ async function cloudOpenAccount(user){
  }
  cloudSwitch(user.id);
 }
-async function cloudAuth(e){e.preventDefault();if(cloud.busy||!cloudEnabled)return;const form=e.target;const action=cloud.formMode==='register'&&!activeCloudProfile?'register':'login';const username=form.elements.username.value,password=form.elements.password.value;const body={action,username,password};if(action==='register'){body.display_name=form.elements.display_name.value;body.invitation=form.elements.invitation.value}form.elements.password.value='';if(form.elements.invitation)form.elements.invitation.value='';cloud.busy=true;cloudStatus(ct('Connecting…','Підключення…'));try{const r=await cloudCall('auth',body);cloud.user=r.user;cloud.checked=true;if(activeCloudProfile&&r.user.id!==activeCloudProfile){await cloudCall('auth',{action:'logout'});cloud.user=null;throw Error('Switch to local mode first')}cloud.busy=false;cloudRerender();if(r.user.must_change){cloudStatus(cloudError(new Error('change_required')));await accountPanel('manage');return}await cloudOpenAccount(r.user)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
-function cloudSaveSnapshot(s){if(!validCloudSnapshot(s)||readFailed)return false;const current=snapshotNow();if(htEqual(current,s))return true;if(!saveRecoveryBeforeImport())return false;if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))return false;clearTransient();apply();render();return true}
+async function cloudAuth(e){e.preventDefault();if(cloud.busy||!cloudEnabled)return;authGeneration++;const form=e.target;const action=cloud.formMode==='register'&&!activeCloudProfile?'register':'login';const username=form.elements.username.value,password=form.elements.password.value;const body={action,username,password};if(action==='register'){body.display_name=form.elements.display_name.value;body.invitation=form.elements.invitation.value}form.elements.password.value='';if(form.elements.invitation)form.elements.invitation.value='';cloud.busy=true;cloudStatus(ct('Connecting…','Підключення…'));try{const r=await cloudCall('auth',body);cloud.user=r.user;cloud.checked=true;if(activeCloudProfile&&r.user.id!==activeCloudProfile){await cloudCall('auth',{action:'logout'});cloud.user=null;throw Error('Switch to local mode first')}cloud.busy=false;cloudRerender();if(r.user.must_change){cloudStatus(cloudError(new Error('change_required')));await accountPanel('manage');return}await cloudOpenAccount(r.user)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
+// A sync tick must not replace unsaved owner forms. Session changes still render normally.
+function ownerEditing(){return tab==='settings'&&settingsSection==='owner'&&cloudIsOwner()}
+function syncRender(){if(!ownerEditing())cloudRerender()}
+function cloudSaveSnapshot(s){if(!validCloudSnapshot(s)||readFailed)return false;const current=snapshotNow();if(htEqual(current,s))return true;if(!saveRecoveryBeforeImport())return false;if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))return false;clearTransient();apply();if(!ownerEditing())render();return true}
 async function cloudSync(force=null){
  if(!cloudEnabled||!activeCloudProfile||localStorage.getItem(CLOUD_PROFILE_POINTER)!==activeCloudProfile||!cloud.user||cloud.user.id!==activeCloudProfile||cloud.busy||cloud.paused||readFailed||!navigator.onLine)return;
  if(cloud.conflict&&!force)return;
@@ -53,7 +56,7 @@ async function cloudSync(force=null){
   const remoteData=remote.snapshot||meta.base;
   let next=local;
   if(force){if(!cloud.conflict||remote.revision!==cloud.conflict.revision){cloud.conflict=null;throw Error('revision_conflict')}next=force==='remote'?remoteData:local}
-  else if(remote.revision!==meta.revision){const merged=htMerge(meta.base,local,remoteData);if(merged.conflicts.length){cloud.conflict={revision:remote.revision,remote:remoteData,paths:merged.conflicts};cloudStatus(ct('Conflict: both devices edited the same item. Nothing overwritten.','Конфлікт: обидва пристрої змінили один запис. Нічого не перезаписано.'));cloudRerender();return}next=merged.snapshot}
+  else if(remote.revision!==meta.revision){const merged=htMerge(meta.base,local,remoteData);if(merged.conflicts.length){cloud.conflict={revision:remote.revision,remote:remoteData,paths:merged.conflicts};cloudStatus(ct('Conflict: both devices edited the same item. Nothing overwritten.','Конфлікт: обидва пристрої змінили один запис. Нічого не перезаписано.'));syncRender();return}next=merged.snapshot}
   if(!validCloudSnapshot(next))throw Error('invalid_snapshot');
   // Do not overwrite edits made while the network request was in flight.
   if(cloud.paused||!htEqual(snapshotNow(),local))throw Error('revision_conflict');
@@ -62,21 +65,24 @@ async function cloudSync(force=null){
   if(cloud.paused||localStorage.getItem(CLOUD_PROFILE_POINTER)!==activeCloudProfile)throw Error('Local profile changed');
   if(!htEqual(snapshotNow(),local)){
    const concurrent=htMerge(local,snapshotNow(),next);
-   if(concurrent.conflicts.length){cloud.conflict={revision,remote:next,paths:concurrent.conflicts};cloudStatus(ct('New edits conflict; no local changes overwritten.','Нові зміни конфліктують; локальні дані не перезаписано.'));cloudRerender();return}
+   if(concurrent.conflicts.length){cloud.conflict={revision,remote:next,paths:concurrent.conflicts};cloudStatus(ct('New edits conflict; no local changes overwritten.','Нові зміни конфліктують; локальні дані не перезаписано.'));syncRender();return}
    if(!cloudSaveSnapshot(concurrent.snapshot)||!setCloudMeta(revision,next)){cloud.paused=true;return}
    cloud.conflict=null;cloudStatus(ct('New edits pending.','Нові зміни очікують.'));cloudSchedule();return;
   }
   if(cloud.paused)throw Error('Local data changed in another tab');
   if(!cloudSaveSnapshot(next)){cloud.paused=true;throw Error('Local write failed')}
   if((revision!==meta.revision||!htEqual(next,meta.base))&&!setCloudMeta(revision,next))return;
-  cloud.conflict=null;cloudStatus(ct('Synced · revision '+revision,'Синхронізовано · ревізія '+revision));cloudRerender();return true;
- }catch(e){if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;cloudRerender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
+  cloud.conflict=null;cloudStatus(ct('Synced · revision '+revision,'Синхронізовано · ревізія '+revision));syncRender();return true;
+ }catch(e){if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;syncRender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
 }
 function cloudSchedule(){if(!cloudEnabled||!activeCloudProfile||cloud.paused)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>cloudSync(),1800)}
-let cloudCheckInFlight=null;
-function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const r=await cloudCall('auth');const before=cloud.user;
+let cloudCheckInFlight=null,authGeneration=0;
+function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const generation=authGeneration;
+ const r=await cloudCall('auth');
+ if(generation!==authGeneration||prior!==(cloud.user?.id||null)||cloud.busy)return false;
+ const before=cloud.user;
  cloud.user=r.user;showNotices(r);
- if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))cloudRerender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
+ if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
 
 async function cloudLeave(){if(cloud.busy)return;if(!confirm(ct('Return to your separate local profile? The account copy stays on this device.','Повернутися до окремого локального профілю? Копія акаунта залишиться на пристрої.')))return;cloud.busy=true;try{if(navigator.onLine&&cloud.user)await cloudCall('auth',{action:'logout'});else if(cloud.user||activeCloudProfile){if(!confirm(ct('Offline: server session cannot be revoked now. Switch locally only?','Офлайн: серверну сесію зараз неможливо відкликати. Перемкнутися лише локально?')))return}cloudSwitch(null)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
 function cloudExport(s,which){if(!s)return;downloadJSON(backupEnvelope(s.data,s.preferences),'habit-tracker-'+which+'-'+today()+'.json')}
@@ -651,15 +657,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)maskSecrets
 window.addEventListener('pagehide',()=>maskSecrets(document));
 
 function noticeTypes(){return {info:ct('Information','Інформація'),update:ct('Update','Оновлення'),warning:ct('Warning','Попередження'),maintenance:ct('Maintenance','Технічні роботи')}}
-let recentNotices=null;
+let recentNotices=null,noticeLanguage='';
+const dismissedHere=new Set();
 function showNotices(state){
-  recentNotices=state;
+  recentNotices={maintenance:state.maintenance,news:state.news};
+  noticeLanguage=prefs.lang;
   const view=document.getElementById('view');
   if(!view)return;
   let host=document.getElementById('ht-notices');
   if(!host){host=document.createElement('aside');host.id='ht-notices';host.setAttribute('aria-live','polite');view.before(host)}
   const html=(state.news||[]).filter(n=>{
-    try{return !n.closable||!localStorage.getItem('ht-dismiss:'+n.id)}catch{return true}
+    if(!n.closable)return true;
+    if(dismissedHere.has(String(n.id)))return false;
+    try{return !localStorage.getItem('ht-dismiss:'+n.id)}catch{return true}
   }).map(n=>`<article class="card" data-kind="${esc(n.kind)}">
     ${n.closable?`<button aria-label="${ct('Dismiss','Закрити')}" data-dismiss="${esc(n.id)}">×</button>`:''}
     <small>${noticeTypes()[n.kind]}</small><b>${esc(n[prefs.lang]||n.en)}</b>
@@ -667,6 +677,7 @@ function showNotices(state){
   host.innerHTML=(state.maintenance?`<article class="card" data-kind="maintenance">${ct('Maintenance · local tracking is available.','Технічні роботи · локальні звички доступні.')}</article>`:'')+html;
   host.onclick=e=>{
     const b=e.target.closest('[data-dismiss]');if(!b)return;
+    dismissedHere.add(b.dataset.dismiss);
     try{localStorage.setItem('ht-dismiss:'+b.dataset.dismiss,'1')}catch{}
     b.closest('article').remove();
   };

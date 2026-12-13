@@ -1,4 +1,4 @@
-const CACHE='habit-tracker-v0.7.7-beta3-1ed2fce266f7';
+const CACHE='habit-tracker-v0.7.7-rc-5e27c244b315';
 const assets=[
   "./",
   "./app.css",
