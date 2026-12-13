@@ -1,0 +1,23 @@
+function decodeBackup(x){if(!safeBackupTree(x))throw Error('unsafe backup');if(x&&x.format==='habit-tracker-backup'){if(x.version!==2||!valid(x.data)||!x.preferences||typeof x.preferences!=='object'||Array.isArray(x.preferences))throw Error('backup');return {data:x.data,preferences:x.preferences}}if(!valid(x))throw Error('backup');return {data:x,preferences:null}}
+// Try both writes before changing in-memory state; roll back on quota failure.
+function writeData(data,nextPrefs){let oldData,oldPrefs;try{oldData=localStorage.getItem(key);oldPrefs=localStorage.getItem(PREF_KEY);localStorage.setItem(key,JSON.stringify(data));localStorage.setItem(PREF_KEY,JSON.stringify(nextPrefs))}catch(e){try{if(oldData!==undefined){oldData===null?localStorage.removeItem(key):localStorage.setItem(key,oldData)}if(oldPrefs!==undefined){oldPrefs===null?localStorage.removeItem(PREF_KEY):localStorage.setItem(PREF_KEY,oldPrefs)}}catch{}alert(t('Не вдалося зберегти дані. Зробіть резервну копію.'));return false}state=data;prefs=nextPrefs;readFailed=false;cloudSchedule();return true}
+
+function backupEnvelope(data, preferences, exportedAt = new Date().toISOString()) {
+  return {format:'habit-tracker-backup', version:2, exportedAt, data, preferences};
+}
+function exportBackup() {
+  if (readFailed) return downloadDamagedData();
+  const stamp = new Date().toISOString();
+  const next = {...prefs, lastBackup:stamp};
+  downloadJSON(backupEnvelope(state, next, stamp), 'habit-tracker-'+today()+'.json');
+  prefs.lastBackup = stamp;
+  savePrefs();
+}
+function resetApp(){if(activeCloudProfile){alert(ct('Switch to the local profile before resetting. Account data is not deleted here.','Перед скиданням перемкнися на локальний профіль. Дані акаунта тут не видаляються.'));return}if(!confirm(t('Видалити всі звички, історію та налаштування? Спочатку збережи резервну копію.'))||!confirm(t('Ця дія незворотна. Остаточно скинути застосунок?')))return;const keys=[key,PREF_KEY,ONBOARD_KEY,RECOVERY_KEY],before={};try{for(const k of keys)before[k]=localStorage.getItem(k);for(const k of keys)localStorage.removeItem(k)}catch(e){try{for(const k of keys)if(k in before){before[k]===null?localStorage.removeItem(k):localStorage.setItem(k,before[k])}}catch{}alert(t('Скидання не вдалося. Дані не видалено.'));return}state={habits:[],logs:{},counts:{}};prefs=defaultPrefs();readFailed=false;clearTransient();tab='today';settingsSection='';apply();render();$('main').scrollTop=0;startOnboarding(false)}
+const RECOVERY_KEY=profileStorageKey('habit-tracker-recovery-v1');
+async function readBackupFile(file){if(!file||file.size>8*1024*1024)throw Error('file size');return decodeBackup(JSON.parse(await file.text()))}
+function saveRecoveryBeforeImport(){try{const raw=localStorage.getItem(key),pr=localStorage.getItem(PREF_KEY);if(raw===null&&!hasRecords()&&!readFailed)return true;localStorage.setItem(RECOVERY_KEY,JSON.stringify({at:new Date().toISOString(),raw,preferences:pr}));return true}catch{alert(t('Не вдалося створити копію перед імпортом. Імпорт скасовано.'));return false}}
+function downloadJSON(value,name){const u=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
+function downloadDamagedData(){try{alert(t('Локальні дані пошкоджені. Експорт містить вихідний запис для відновлення, а не звичайну резервну копію.'));downloadJSON({format:'habit-tracker-raw-recovery',raw:localStorage.getItem(key),preferences:localStorage.getItem(PREF_KEY)},'habit-tracker-raw-recovery.json')}catch{alert(t('Не вдалося прочитати дані для відновлення.'))}}
+function recoveryPanel(){try{const r=JSON.parse(localStorage.getItem(RECOVERY_KEY)||'null');if(!r)return '';return `<div class="recovery-panel"><b>${t('Попередня резервна копія')}</b><p class="hint">${esc(new Date(r.at).toLocaleString())} · ${t('Перед імпортом збережено попередній стан на цьому пристрої.')}</p><button class="settings-action" data-recovery-export="1">${t('Завантажити попередню копію')}</button></div>`}catch{return ''}}
+function exportRecovery(){try{const r=JSON.parse(localStorage.getItem(RECOVERY_KEY));if(!r)throw Error();let data,pr;try{data=JSON.parse(r.raw);pr=JSON.parse(r.preferences||'null')}catch{}if(data&&safeBackupTree(data)&&valid(data))downloadJSON({format:'habit-tracker-backup',version:2,exportedAt:r.at,data,preferences:normalizePrefs(pr)},'habit-tracker-recovery.json');else downloadJSON({format:'habit-tracker-raw-recovery',...r},'habit-tracker-raw-recovery.json')}catch{alert(t('Не вдалося прочитати дані для відновлення.'))}}
