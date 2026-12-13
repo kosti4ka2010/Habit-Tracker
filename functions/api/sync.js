@@ -1,4 +1,4 @@
-import { json, currentUser, sameOrigin, limitedText } from './auth.js';
+import { setup, syncDenied, json, currentUser, sameOrigin, limitedText } from './auth.js';
 
 // One versioned snapshot per account. Existing D1 schema; no new tables.
 const KEY = '__snapshot_v1';
@@ -81,10 +81,15 @@ export async function onRequest({request,env}) {
   if (!['GET','POST'].includes(request.method)) return json({ok:false,error:'invalid_request'},405);
   if (!sameOrigin(request)) return json({ok:false,error:'invalid_request'},403);
   try {
+    await setup(env.DB);
     const user = await currentUser(env.DB,request);
     if (!user) return json({ok:false,error:'not_authenticated'},401);
     if (request.headers.get('X-HT-Account') !== user.id) return json({ok:false,error:'account_mismatch'},409);
+    const denied=await syncDenied(env.DB,user);
+    if(denied)return json({ok:false,error:denied},403);
     if (request.method === 'GET') {
+      await env.DB.prepare(`INSERT INTO ht_people(uid,synced) VALUES(?,unixepoch()) ON CONFLICT(uid)
+        DO UPDATE SET synced=unixepoch() WHERE COALESCE(synced,0)<unixepoch()-60`).bind(user.id).run();
       const rawSince=new URL(request.url).searchParams.get('since');
       const since=rawSince===null ? -1 : Number(rawSince);
       if (!Number.isSafeInteger(since) || since < -1 || since >= Number.MAX_SAFE_INTEGER)
@@ -132,6 +137,10 @@ export async function onRequest({request,env}) {
       : db.prepare(`UPDATE sync_records SET payload=?,revision=revision+1
           WHERE user_id=? AND collection='preferences' AND record_key=? AND revision=? AND deleted=0`)
           .bind(payload,uid,KEY,base);
+    const live=await currentUser(db,request);
+    if(!live||live.id!==uid)return json({ok:false,error:'not_authenticated'},401);
+    const pause=await syncDenied(db,live);
+    if(pause)return json({ok:false,error:pause},403);
     const [,written]=await db.batch([cacheDelta,save]);
     if (!written.meta.changes) return json({ok:false,error:'revision_conflict'},409);
     return json({ok:true,revision:base+1});

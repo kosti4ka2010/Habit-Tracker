@@ -104,9 +104,9 @@ async function newSession(db, userId, expectedHash) {
   const expires = now + SESSION_SECONDS;
   await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
   const added=await db.prepare(
-    'INSERT INTO sessions (token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=?'
+    `INSERT INTO sessions (token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=? AND (role='owner' OR ${allowedLogin})`
   ).bind(tokenHash,now,expires,userId,expectedHash).run();
-  if(!added.meta.changes)throw Error('account_changed');
+  if(!added.meta.changes)return null;
   return token;
 }
 
@@ -118,7 +118,7 @@ async function currentUser(db, request) {
   const row = await db.prepare(
     'SELECT u.id, u.username, u.display_name, u.role ' +
     'FROM sessions s JOIN users u ON u.id = s.user_id ' +
-    'WHERE s.token_hash = ? AND s.expires_at > ? LIMIT 1'
+    "WHERE s.token_hash = ? AND s.expires_at > ? AND (u.role='owner' OR NOT EXISTS(SELECT 1 FROM ht_people WHERE uid=u.id AND blocked>unixepoch())) LIMIT 1"
   ).bind(tokenHash, now).first();
   if (!row) {
     await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
@@ -208,11 +208,14 @@ export async function onRequest({ request, env }) {
     return json({ ok: false, error: 'not_configured' }, 503);
   }
 
+  try {await setup(env.DB)} catch{return fail('server_unavailable',503)}
   if (request.method === 'GET') {
     try {
       const user = await currentUser(env.DB, request);
       const token = cookieValue(request, COOKIE);
-      return json({ ok: true, user }, 200, token && !user ? sessionCookie('', 0) : null);
+      await housekeeping(env.DB);
+      const state=await publicState(env.DB,user);
+      return json({ ok: true, user, ...state }, 200, token && !user ? sessionCookie('', 0) : null);
     } catch {
       return json({ ok: false, error: 'server_unavailable' }, 503);
     }
@@ -259,6 +262,8 @@ export async function onRequest({ request, env }) {
     }
 
     if (body.action === 'register') {
+      const p=await policy(env.DB);
+      if(!p.registration||p.maintenance)return fail('registration_closed',403);
       if (cookieValue(request, COOKIE) && await currentUser(env.DB, request)) {
         return json({ ok: false, error: 'sign_out_first' }, 409);
       }
@@ -289,7 +294,9 @@ export async function onRequest({ request, env }) {
         // Losing a race inserts zero rows in every statement.
         const result = await env.DB.batch([
           env.DB.prepare(`INSERT INTO users(id,username,display_name,password_hash,role,created_at)
-            SELECT ?,?,?,?,'user',? FROM invitations WHERE ${usableInvitation}`)
+            SELECT ?,?,?,?,'user',? FROM invitations WHERE ${usableInvitation}
+              AND EXISTS(SELECT 1 FROM ht_policy_v3 WHERE registration=1 AND maintenance=0
+              AND (users_cap=0 OR (SELECT count(*) FROM users)<users_cap))`)
             .bind(userId,username,displayName,passwordHash,now,digest),
           env.DB.prepare(`INSERT INTO invitation_uses(invite_id,user_id,used_at)
             SELECT i.id,u.id,unixepoch() FROM invitations i JOIN users u ON u.id=? WHERE i.code_hash=?`)
@@ -323,12 +330,15 @@ export async function onRequest({ request, env }) {
       return json({ ok: false, error: 'invalid_credentials' }, 401);
     }
 
+    if(user.role!=='owner'&&(await flags(env.DB,user)).blocked>Date.now()/1000)return fail('suspended',403);
     const token = await newSession(env.DB, user.id, user.password_hash);
+    if(!token)return fail('suspended',403);
+    user.must_change=user.role==='user'&&!!(await flags(env.DB,user)).must_change;
     return json({
       ok: true,
       user: {
         id: user.id, username: user.username,
-        display_name: user.display_name, role: user.role
+        display_name: user.display_name, role: user.role,must_change:user.must_change
       }
     }, 200, sessionCookie(token));
   } catch (error) {
@@ -341,7 +351,6 @@ export { json, currentUser, sameOrigin, limitedText };
 
 // Beta 2. No changes to the original users/sessions schema.
 const fail=(error,status=400)=>json({ok:false,error},status);
-const mailReady=env=>!!(env.RESEND_API_KEY && env.MAIL_FROM);
 const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),
   n=>n.toString(16).padStart(2,'0')).join('').toUpperCase().match(/.{8}/g).join('-');
 const proof=(env,id,kind,code)=>sha256Hex(JSON.stringify([env.AUTH_PASSWORD_PEPPER,id,kind,
@@ -355,43 +364,25 @@ export async function recheckPassword(env,req,user,password){
     return {error:fail('wrong_password',403)};
   return {hash:row.password_hash,session:await sessionKey(req)};
 }
-async function sendCode(env,to,kind,code){
-  const purpose=kind==='verify'?'Verify your email':'Reset your password';
-  const result=await fetch('https://api.resend.com/emails',{
-    method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({from:env.MAIL_FROM,to:[to],subject:'Habit Tracker · '+purpose,
-      text:purpose+' in Habit Tracker. Enter this code in the app within 15 minutes:\n\n'+code+
-        '\n\nDo not share this code. If you did not request it, ignore this message.'}),
-    signal:AbortSignal.timeout(8000)
-  });
-  if(!result.ok)throw Error('delivery_failed');
-}
-async function ensureAccounts(db){
-  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_security'").first())return;
-  await db.prepare(`CREATE TABLE IF NOT EXISTS account_security(
-    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    email TEXT UNIQUE COLLATE NOCASE, pending TEXT, verify_hash TEXT, verify_until INTEGER,
-    reset_hash TEXT, reset_until INTEGER, recovery_hash TEXT,
-    verify_sent INTEGER, reset_sent INTEGER)`).run();
-}
 async function accountAction(env,request,b){
   const db=env.DB, action=b.action.slice(8);
   if(request.headers.get('Origin')!==new URL(request.url).origin)return fail('invalid_request',403);
-  const publicAction=['request','reset','recover'].includes(action);
+  const publicAction=action==='recover';
   let user,session;
   if(publicAction){
     if(!validUsername(b.username))return fail('invalid_fields');
     if(await limited(env,request,action+':'+b.username.toLowerCase()))return fail('try_later',429);
-    if(action==='request'&&!mailReady(env))return fail('mail_offline',503);
+
     user=await db.prepare('SELECT id,username FROM users WHERE username=?').bind(b.username).first();
-    if(!user)return action==='request'?json({ok:true}):fail('bad_code');
+    if(!user)return fail('bad_code');
   }else{
     user=await currentUser(db,request);
     if(!user||user.id!==b.account)return fail('not_authenticated',401);
     session=await sessionKey(request);
   }
   const id=user.id;
-  await ensureAccounts(db);
+  if(!publicAction&&user.role==='user'&&(await flags(db,user)).must_change&&!['info','password','sessions'].includes(action))return fail('change_required',403);
+
   const sec=await db.prepare('SELECT * FROM account_security WHERE user_id=?').bind(id).first();
   const run=(sql,...args)=>db.prepare(sql).bind(...args).run();
   const ok=()=>json({ok:true});
@@ -402,7 +393,7 @@ async function accountAction(env,request,b){
     const rows=await db.prepare('SELECT token_hash,created_at,expires_at FROM sessions WHERE user_id=? AND expires_at>unixepoch() ORDER BY created_at DESC').bind(id).all();
     const sessions=await Promise.all(rows.results.map(async r=>({key:await sha256Hex('sid:'+r.token_hash),
       current:r.token_hash===session,start:r.created_at,end:r.expires_at})));
-    return json({ok:true,user,email:sec?.email||null,backup:!!sec?.recovery_hash,mail:mailReady(env),sessions});
+    return json({ok:true,user,backup:!!sec?.recovery_hash&&(!sec.recovery_hash.startsWith('v2:')||+sec.recovery_hash.split(':')[1]>Date.now()/1000),sessions});
   }
   if(action==='sessions'){
     if(b.key==="others"){await run(`DELETE FROM sessions WHERE user_id=? AND token_hash<>? AND ${live}`,id,session,id,session);return ok()}
@@ -416,17 +407,8 @@ async function accountAction(env,request,b){
     if(!name||[...name].length>60)return fail('invalid_fields');
     return done(await run(`UPDATE users SET display_name=? WHERE id=? AND ${live}`,name,id,id,session));
   }
-  if(action==='verify'){
-    if(await limited(env,request,'verify:'+id))return fail('try_later',429);
-    try{
-      const r=await run(`UPDATE account_security SET email=pending,pending=NULL,verify_hash=NULL,verify_until=NULL,
-        reset_hash=NULL,reset_until=NULL WHERE user_id=? AND pending IS NOT NULL AND verify_hash=? AND verify_until>unixepoch() AND ${live}`,
-        id,await proof(env,id,'verify',b.code),id,session);
-      return r.meta.changes?ok():fail('bad_code');
-    }catch(e){if(String(e).includes('UNIQUE'))return fail('email_taken');throw e}
-  }
   let check;
-  if(['backup','password','email'].includes(action)){
+  if(['backup','password'].includes(action)){
     check=await recheckPassword(env,request,user,b.password);
     if(check.error)return check.error;
   }
@@ -438,32 +420,11 @@ async function accountAction(env,request,b){
       id,await proof(env,id,'recover',code),id,check.hash,id,session);
     return changed.meta.changes?json({ok:true,code}):fail('account_changed',409);
   }
-  if(action==='email'||action==='request'){
-    if(!mailReady(env))return fail('mail_offline',503);
-    const verify=action==='email';
-    const email=verify?String(b.email||'').trim().toLowerCase():sec?.email;
-    if(!verify&&!email)return ok();
-    if(email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))return fail('invalid_fields');
-    const kind=verify?'verify':'reset',code=randomCode(),digest=await proof(env,id,kind,code);
-    const result=verify?await run(`INSERT INTO account_security(user_id,pending,verify_hash,verify_until,verify_sent)
-      SELECT ?,?,?,unixepoch()+900,unixepoch() WHERE ${keyed} AND ${live}
-      ON CONFLICT(user_id) DO UPDATE SET pending=excluded.pending,verify_hash=excluded.verify_hash,
-      verify_until=excluded.verify_until,verify_sent=excluded.verify_sent WHERE COALESCE(verify_sent,0)<=unixepoch()-60`,
-      id,email,digest,id,check.hash,id,session):
-      await run(`UPDATE account_security SET reset_hash=?,reset_until=unixepoch()+900,reset_sent=unixepoch()
-        WHERE user_id=? AND email=? AND COALESCE(reset_sent,0)<=unixepoch()-60`,digest,id,email);
-    if(!result.meta.changes)return verify?fail('try_later',429):ok();
-    try{await sendCode(env,email,kind,code)}
-    catch{
-      await run(`UPDATE account_security SET ${kind}_hash=NULL,${kind}_sent=NULL WHERE user_id=? AND ${kind}_hash=?`,id,digest);
-      if(verify)return fail('mail_failed',503);
-    }
-    return ok();
-  }
-  if(['password','reset','recover'].includes(action)){
+  if(['password','recover'].includes(action)){
     if(!validPassword(b.next))return fail('invalid_fields');
     const manual=action==='password';
-    const field=action==='recover'?'recovery_hash':'reset_hash';
+    if(manual&&b.next===b.password)return fail('same_password');
+    const field='recovery_hash';
     let digest=manual?null:await proof(env,id,action,b.code);
     // A provisioned, high-entropy recovery token has a time limit. Only
     // its per-account SHA-256 digest is stored. Keep existing codes valid.
@@ -480,14 +441,87 @@ async function accountAction(env,request,b){
     const update=manual?
       db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND ${live}`).bind(hash,id,check.hash,id,session):
       db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND EXISTS(SELECT 1 FROM account_security
-        WHERE user_id=? AND ${field}=? ${action==='reset'?'AND reset_until>unixepoch()':timed?'AND CAST(substr(recovery_hash,4,10) AS INTEGER)>unixepoch()':''})`).bind(hash,id,id,digest);
+        WHERE user_id=? AND ${field}=? ${timed?'AND CAST(substr(recovery_hash,4,10) AS INTEGER)>unixepoch()':''})`).bind(hash,id,id,digest);
     // Only the winner of this conditional update can invalidate sessions and proofs.
     const result=await db.batch([update,
       db.prepare(`DELETE FROM sessions WHERE user_id=? AND ${keyed} ${manual?'AND token_hash<>?':''}`)
         .bind(id,id,hash,...(manual?[session]:[])),
-      db.prepare(`UPDATE account_security SET pending=NULL,verify_hash=NULL,reset_hash=NULL,recovery_hash=NULL
-        WHERE user_id=? AND ${keyed}`).bind(id,id,hash)]);
+      db.prepare(`UPDATE account_security SET recovery_hash=NULL
+        WHERE user_id=? AND ${keyed}`).bind(id,id,hash),
+      db.prepare(`UPDATE ht_people SET must_change=0 WHERE uid=? AND ${keyed}`).bind(id,id,hash)]);
     return result[0].meta.changes?ok():fail(manual?'account_changed':'bad_code');
   }
   return fail('invalid_request');
 }
+
+// Additive migration, safe to run on v0.7.6 and Beta databases.
+export async function setup(db){
+  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='ht_policy_v3' AND type='table'").first())return;
+  const sql=[
+    `CREATE TABLE IF NOT EXISTS account_security(user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,recovery_hash TEXT)`,
+    `CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY NOT NULL,code_hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,max_uses INTEGER NOT NULL CHECK(max_uses BETWEEN 1 AND 100),created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,expires_at INTEGER,revoked_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS invitation_uses(id INTEGER PRIMARY KEY,invite_id TEXT NOT NULL REFERENCES invitations(id),user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL,used_at INTEGER NOT NULL)`,
+    'CREATE INDEX IF NOT EXISTS idx_invite_usage ON invitation_uses(invite_id,used_at)', 
+    `CREATE TABLE IF NOT EXISTS ht_people (
+      uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      blocked INTEGER DEFAULT 0, paused INTEGER DEFAULT 0, must_change INTEGER DEFAULT 0,
+      seen INTEGER, synced INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS ht_events (
+      id INTEGER PRIMARY KEY, at INTEGER DEFAULT(unixepoch()), action TEXT NOT NULL, subject TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS ht_events_at ON ht_events(at)`,
+    `CREATE TABLE IF NOT EXISTS ht_news(
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL,en TEXT NOT NULL,uk TEXT NOT NULL,
+      body_en TEXT NOT NULL,body_uk TEXT NOT NULL, starts INTEGER,ends INTEGER,closable INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS ht_policy_v3(
+      id INTEGER PRIMARY KEY CHECK(id=1), registration INTEGER DEFAULT 1,
+      maintenance INTEGER DEFAULT 0, sync INTEGER DEFAULT 1,
+      users_cap INTEGER DEFAULT 0, sessions_cap INTEGER DEFAULT 0,
+      days INTEGER DEFAULT 7, revision INTEGER DEFAULT 1, cleanup INTEGER DEFAULT 0)`,
+    'INSERT OR IGNORE INTO ht_policy_v3(id) VALUES(1)',
+    `CREATE TRIGGER IF NOT EXISTS ht_join AFTER INSERT ON users BEGIN
+      INSERT INTO ht_events(action,subject) VALUES('register',NEW.username);
+      INSERT OR IGNORE INTO ht_people(uid,seen) VALUES(NEW.id,unixepoch()); END`,
+    `CREATE TRIGGER IF NOT EXISTS ht_limit AFTER INSERT ON sessions
+      WHEN (SELECT sessions_cap FROM ht_policy_v3)>0 AND (SELECT role FROM users WHERE id=NEW.user_id)='user'
+      BEGIN DELETE FROM sessions WHERE user_id=NEW.user_id AND rowid NOT IN
+        (SELECT rowid FROM sessions WHERE user_id=NEW.user_id AND expires_at>unixepoch()
+        ORDER BY created_at DESC,rowid DESC LIMIT (SELECT sessions_cap FROM ht_policy_v3)); END`
+  ];
+  await db.batch(sql.map(q=>db.prepare(q)));
+}
+export function audit(db,action,subject){
+  return db.prepare('INSERT INTO ht_events(action,subject) VALUES (?,?)').bind(action,subject);
+}
+export const allowedLogin=`NOT EXISTS(SELECT 1 FROM ht_people WHERE uid=users.id AND blocked>unixepoch())`;
+export async function policy(db){
+  return db.prepare('SELECT * FROM ht_policy_v3 WHERE id=1').first();
+}
+export async function flags(db,u){
+  return (await db.prepare('SELECT * FROM ht_people WHERE uid=?').bind(u.id).first())||{};
+}
+export async function syncDenied(db,u){
+  if(u.role==='owner')return '';
+  const f=await flags(db,u),p=await policy(db);
+  return f.must_change?'change_required':p.maintenance?'maintenance':!p.sync||f.paused?'sync_off':'';
+}
+async function publicState(db,user){
+  const p=await policy(db);
+  if(user){
+    const f=await flags(db,user);
+    user.must_change=!!f.must_change&&user.role==='user';
+    if(!f.seen||f.seen<Date.now()/1000-300)await db.prepare(`INSERT INTO ht_people(uid,seen) VALUES(?,unixepoch())
+      ON CONFLICT(uid) DO UPDATE SET seen=unixepoch()`).bind(user.id).run();
+    user.backup=!!await db.prepare("SELECT 1 FROM account_security WHERE user_id=? AND recovery_hash IS NOT NULL AND (recovery_hash NOT LIKE 'v2:%' OR CAST(substr(recovery_hash,4,10) AS INTEGER)>unixepoch())").bind(user.id).first();
+  }
+  const news=await db.prepare('SELECT * FROM ht_news WHERE starts<=unixepoch() AND ends>unixepoch() ORDER BY starts DESC LIMIT 20').all();
+  return {news:news.results,maintenance:!!p.maintenance,registration:!!p.registration&&!p.maintenance};
+}
+async function housekeeping(db){
+  const p=await policy(db);
+  if(p.cleanup<Date.now()/1000-3600)await db.batch([
+    db.prepare("DELETE FROM ht_events WHERE at<=unixepoch()-7776000"),
+    db.prepare("DELETE FROM ht_news WHERE ends<unixepoch()-7776000"),
+    db.prepare("UPDATE ht_policy_v3 SET cleanup=unixepoch() WHERE id=1")
+  ]);
+}
+
