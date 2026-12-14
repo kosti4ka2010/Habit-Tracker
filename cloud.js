@@ -45,7 +45,7 @@ function syncRender(){if(!ownerEditing())cloudRerender()}
 function cloudSaveSnapshot(s){if(!validCloudSnapshot(s)||readFailed)return false;const current=snapshotNow();if(htEqual(current,s))return true;if(!saveRecoveryBeforeImport())return false;if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))return false;clearTransient();apply();if(!ownerEditing())render();return true}
 async function cloudSync(force=null){
  if(!cloudEnabled||!activeCloudProfile||localStorage.getItem(CLOUD_PROFILE_POINTER)!==activeCloudProfile||!cloud.user||cloud.user.id!==activeCloudProfile||cloud.busy||cloud.paused||readFailed||!navigator.onLine)return;
- if(cloud.conflict&&!force)return;
+ 
  if(document.visibilityState==='hidden'&&!force)return;
  cloud.busy=true;cloudStatus(ct('Syncing…','Синхронізація…'));
  try{
@@ -54,6 +54,13 @@ async function cloudSync(force=null){
   if(remote.snapshot&&!validCloudSnapshot(remote.snapshot))throw Error('invalid_snapshot');
   if(remote.revision<meta.revision)throw Error('Cloud revision went backwards');
   const remoteData=remote.snapshot||meta.base;
+  // Reset wins over offline edits, including pending conflict resolution.
+  if(remoteData.data.resetEpoch && remoteData.data.resetEpoch!==local.data.resetEpoch){
+   if(cloud.paused||localStorage.getItem(CLOUD_PROFILE_POINTER)!==activeCloudProfile)throw Error('revision_conflict');
+   applyReset81(remoteData,remote.revision);
+   cloudStatus(ct('Account reset synced.','Скидання акаунта синхронізовано.'));return true
+  }
+  if(cloud.conflict&&!force)return;
   let next=local;
   if(force){if(!cloud.conflict||remote.revision!==cloud.conflict.revision){cloud.conflict=null;throw Error('revision_conflict')}next=force==='remote'?remoteData:local}
   else if(remote.revision!==meta.revision){const merged=htMerge(meta.base,local,remoteData);if(merged.conflicts.length){cloud.conflict={revision:remote.revision,remote:remoteData,paths:merged.conflicts};cloudStatus(ct('Conflict: both devices edited the same item. Nothing overwritten.','Конфлікт: обидва пристрої змінили один запис. Нічого не перезаписано.'));syncRender();return}next=merged.snapshot}
@@ -261,7 +268,7 @@ function cloudAccountView(){
 document.addEventListener('submit',e=>{if(e.target.id==='ht-cloud-form')cloudAuth(e)});
 document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='manage'||a==='forgot'||a==='delete-user'){accountPanel(a,button.dataset.uid);return}if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
 window.addEventListener('online',cloudCheck);window.addEventListener('offline',()=>cloudStatus(ct('Offline · local changes saved.','Офлайн · зміни збережено локально.')));
-window.addEventListener('storage',e=>{if(e.key===CLOUD_PROFILE_POINTER)location.reload();else if(activeCloudProfile&&[key,PREF_KEY,cloudMetaKey].includes(e.key)){cloud.paused=true;cloudStatus(ct('Another tab changed data. Reload before syncing.','Інша вкладка змінила дані. Онови сторінку перед синхронізацією.'))}});
+window.addEventListener('storage',e=>{if(e.key===CLOUD_PROFILE_POINTER)location.reload();else if(activeCloudProfile&&e.key===key&&e.newValue&&JSON.parse(e.newValue).resetEpoch!==state.resetEpoch){cloud.paused=true;location.reload()}else if(activeCloudProfile&&[key,PREF_KEY,cloudMetaKey].includes(e.key)){cloud.paused=true;cloudStatus(ct('Another tab changed data. Reload before syncing.','Інша вкладка змінила дані. Онови сторінку перед синхронізацією.'))}});
 if(cloudEnabled){setInterval(()=>{if(document.visibilityState==='visible'&&!cloud.busy)cloudCheck()},45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudCheck()})}
 
 /* v0.7.6 beta 2 — pull to refresh, using the same conflict-safe sync path. */
@@ -681,4 +688,61 @@ function showNotices(state){
     try{localStorage.setItem('ht-dismiss:'+b.dataset.dismiss,'1')}catch{}
     b.closest('article').remove();
   };
+}
+
+// Account reset uses the existing authenticated, account-bound revision check.
+// Keep the revision monotonic so an older device cannot replay its history.
+function resetCard81(){
+ return `<div class="card pref-group"><b>${ct('Reset account data','Скидання даних акаунта')}</b>
+ <p class="hint">${ct('Clears habits, archives, logs, notes, schedules, preferences and the automatic recovery copy. Keeps your account, password and role. Export first if needed.','Видаляє звички, архів, історію, нотатки, розклад, налаштування та автоматичну копію. Акаунт, пароль і роль залишаються. За потреби спочатку експортуй дані.')}</p>
+ <button type="button" class="settings-action danger" data-wipe-account="1">${ct('Clear all account data','Очистити всі дані акаунта')}</button></div>`
+}
+function applyReset81(s,revision){
+ const prior=cloud.paused;
+ cloud.paused=true;
+ clearTimeout(cloud.timer);
+ try{
+  localStorage.removeItem(RECOVERY_KEY);
+  localStorage.removeItem(cloudMetaKey);
+  if(!writeData(htClone(s.data),normalizePrefs(s.preferences))||!setCloudMeta(revision,s))throw Error('reset_local');
+  cloud.conflict=null;clearTransient();apply();render();
+  cloud.paused=prior;
+ }catch(e){cloud.paused=true;throw Error('reset_local')}
+}
+async function wipeAccount81(){
+ const id=activeCloudProfile;
+ const current=()=>id&&cloudEnabled&&cloud.user?.id===id&&localStorage.getItem(CLOUD_PROFILE_POINTER)===id;
+ const warn=(en,uk)=>alert(ct(en,uk));
+ if(!current()||!navigator.onLine)return warn('Connect and sign in to this account first.','Підключись до інтернету й увійди в цей акаунт.');
+ if(cloud.busy||cloud.paused||readFailed)return warn('Wait for sync or reload the app first.','Дочекайся синхронізації або перезавантаж застосунок.');
+ const name='@'+cloud.user.username;
+ const answer=prompt(ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
+ if(answer===null)return;
+ if(answer.trim()!==name)return warn('Username mismatch. Cancelled.','Логін не збігається. Дію скасовано.');
+ if(!current()||cloud.busy||cloud.paused)return;
+ const meta=cloudMeta();
+ if(!meta)return warn('Reload and sync first.','Спочатку перезавантаж застосунок і синхронізуй дані.');
+ const cleared={version:1,data:{habits:[],logs:{},counts:{},notes:{},statuses:{},categories:[],resetEpoch:crypto.randomUUID()},preferences:defaultPrefs()};
+ for(const k of cloudDevicePrefs)delete cleared.preferences[k];
+ const success=ct('Tracker cleared. Your account is still active.','Дані трекера очищено. Акаунт залишився активним.');
+ const blocker=document.createElement('dialog');
+ blocker.textContent=ct('Clearing account data…','Очищення даних акаунта…');
+ blocker.addEventListener('cancel',e=>e.preventDefault());document.body.append(blocker);blocker.showModal();
+ cloud.busy=true;clearTimeout(cloud.timer);
+ let sent=false,confirmed=false;
+ try{
+  const remote=await cloudCall('sync?since='+meta.revision);
+  if(remote.revision!==meta.revision||!current()||cloud.paused)throw Error('revision_conflict');
+  sent=true;
+  const r=await cloudCall('sync',{baseRevision:meta.revision,snapshot:cleared});
+  if(r.revision!==meta.revision+1)throw Error('unconfirmed');
+  confirmed=true;
+  if(!current()||cloud.paused)throw Error('reset_local');
+  applyReset81(cleared,r.revision);cloudStatus(success);alert(success);
+ }catch(e){
+  if(confirmed){cloud.paused=true;warn('Cloud cleared. Reload to refresh this device.','Хмару очищено. Перезавантаж застосунок для оновлення цього пристрою.')}
+  else if(e.status===409||e.message==='revision_conflict')warn('Account changed. Reload and check sync before retrying.','Дані змінились. Онови сторінку й перевір синхронізацію перед повтором.');
+  else if(sent&&!e.status){cloud.paused=true;warn('Result unknown. Reload online to verify.','Немає підтвердження. Перезавантаж застосунок онлайн і перевір результат.')}
+  else warn('Could not clear data. Check sign-in and sync.','Не вдалося очистити дані. Перевір вхід та синхронізацію.');
+ }finally{blocker.close();blocker.remove();cloud.busy=false;if(!confirmed&&!cloud.paused)cloudSchedule()}
 }
