@@ -29,14 +29,29 @@ function weekday81(k){
  if(!render81.weekdays.has(k))render81.weekdays.set(k,parseDate(k).getDay());
  return render81.weekdays.get(k)
 }
+// One byte per habit/day. Only retain the latest stats calculation.
+let statsCache812=null;
+const outcomes812=[undefined,null,{ok:false,pending:false},{ok:true,pending:false},{ok:false,pending:true}];
+function statsIndex812(){
+ if(!statsCache812||statsCache812.state!==state||statsCache812.day!==today()){
+  const days=dateRange(earliest(state.habits),today());
+  statsCache812={state,day:today(),dates:new Map(days.map((d,i)=>[d,i])),rows:new WeakMap(),series:new WeakMap()};
+ }
+ return statsCache812
+}
 function assessment(h,k){
  if(!render81||tab!=='stats')return assess81(h,k);
- let cache=render81.results.get(h);
- if(!cache)render81.results.set(h,cache=new Map());
- if(!cache.has(k))cache.set(k,assess81(h,k));
- return cache.get(k)
+ const cache=statsIndex812(),i=cache.dates.get(k);
+ if(i===undefined)return assess81(h,k);
+ let row=cache.rows.get(h);
+ if(!row)cache.rows.set(h,row=new Uint8Array(cache.dates.size));
+ if(!row[i]){
+  const a=assess81(h,k);
+  row[i]=!a?1:a.pending?4:a.ok?3:2;
+ }
+ return outcomes812[row[i]]
 }
-function assess81(h,k){if(k>today()||k<h.created)return null;if(isBreak(h)){const v=breakStatus(h,k);return v==='none'?null:{ok:v==='success',pending:false}}if(!flexible(h,k)){if(!planned(h,k)&&amount(h,k)===0)return null;if(neutral(h,k))return null;const ok=done(h.id,k);return {ok,pending:k===today()&&!ok&&status(h,k)!=='missed'}}const span=bounds(h,k),end=span.b<today()?span.b:today();if(k!==end)return null;const b=bucket(h,k);if(!b.active)return null;const ok=b.n>=targetInfo(h,k).target;return {ok,pending:b.b>today()&&!ok||b.b===today()&&!ok}}
+function assess81(h,k){if(k>today()||k<h.created)return null;if(isBreak(h)){const v=breakStatus(h,k);return v==='none'?null:{ok:v==='success',pending:false}}if(!flexible(h,k)){if(!planned(h,k)&&amount(h,k)===0)return null;if(neutral(h,k))return null;const ok=status(h,k)!=='missed'&&amount(h,k)>=targetInfo(h,k).target;return {ok,pending:k===today()&&!ok&&status(h,k)!=='missed'}}const span=bounds(h,k),end=span.b<today()?span.b:today();if(k!==end)return null;const b=bucket(h,k);if(!b.active)return null;const ok=b.n>=targetInfo(h,k).target;return {ok,pending:b.b>today()&&!ok||b.b===today()&&!ok}}
 const dayStats=(k,habits=state.habits)=>{let n=0,total=0;for(const h of habits){const a=assessment(h,k);if(a&&!a.pending){total++;if(a.ok)n++}}return {n,total,p:total?Math.round(n/total*100):0}};
 function dailyDisplay(k,habits){const hs=habits.filter(h=>!flexible(h,k)&&!neutral(h,k)&&(planned(h,k)||amount(h,k)>0)),n=hs.filter(h=>done(h.id,k)).length;return {n,total:hs.length,p:hs.length?Math.round(n/hs.length*100):0}}
 
@@ -48,7 +63,13 @@ function dateRange(a,b){
 }
 function range81(a,b){const out=[];if(!/^\d{4}-\d{2}-\d{2}$/.test(a)||!/^\d{4}-\d{2}-\d{2}$/.test(b))return out;for(let d=parseDate(a);dateKey(d)<=b;d=shift(d,1))out.push(dateKey(d));return out}
 function earliest(hs){return hs.reduce((a,h)=>h.created<a?h.created:a,today())}
-function series(h){let current=0,best=0;for(const k of dateRange(h.created,today())){const a=assessment(h,k);if(isBreak(h)&&!a&&k<today()&&planned(h,k)&&!neutral(h,k))current=0;if(!a||a.pending)continue;if(a.ok){current++;best=Math.max(best,current)}else current=0}return {current,best}}
+function series(h){
+ if(!render81||tab!=='stats')return computeSeries812(h);
+ const cache=statsIndex812().series;
+ if(!cache.has(h))cache.set(h,computeSeries812(h));
+ return cache.get(h)
+}
+function computeSeries812(h){let current=0,best=0;for(const k of dateRange(h.created,today())){const a=assessment(h,k);if(isBreak(h)&&!a&&k<today()&&planned(h,k)&&!neutral(h,k))current=0;if(!a||a.pending)continue;if(a.ok){current++;best=Math.max(best,current)}else current=0}return {current,best}}
 function streak(h){
  let n=0;
  for(let d=parseDate(today());dateKey(d)>=h.created;d=shift(d,-1)){
@@ -61,7 +82,12 @@ function streak(h){
  return n
 }
 function totals(days,hs){let n=0,total=0;for(const k of days){const d=dayStats(k,hs);n+=d.n;total+=d.total}return {n,total,p:total?Math.round(n/total*100):0}}
-function overallSeries(hs){let current=0,best=0;for(const k of dateRange(earliest(hs),today())){const d=dayStats(k,hs);if(hs.some(h=>isBreak(h)&&planned(h,k)&&!neutral(h,k)&&breakStatus(h,k)==='none')){if(k<today())current=0;continue}if(!d.total)continue;if(d.n===d.total){current++;best=Math.max(current,best)}else current=0}return {current,best}}
+function overallSeries(hs){
+ if(!render81||tab!=='stats'||hs!==state.habits)return computeOverall812(hs);
+ const cache=statsIndex812();
+ return cache.overall??(cache.overall=allStreaks812(hs,cache))
+}
+function computeOverall812(hs){let current=0,best=0;for(const k of dateRange(earliest(hs),today())){const d=dayStats(k,hs);if(hs.some(h=>isBreak(h)&&planned(h,k)&&!neutral(h,k)&&breakStatus(h,k)==='none')){if(k<today())current=0;continue}if(!d.total)continue;if(d.n===d.total){current++;best=Math.max(current,best)}else current=0}return {current,best}}
 
 let calendarMode='week',period=prefs.statsPeriod,heatYear=new Date().getFullYear(),heatPick=null,statFilter='all';
 const multiColors=['blue','green','purple','orange','cyan','red','yellow'];function colorStyle(h){let color=h.color;if(!Object.hasOwn(palette,color||'')){if(prefs.accent!=='multi')return '';const i=[...String(h.id)].reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,0);color=multiColors[i%multiColors.length]}const dark=prefs.holiday||prefs.theme==='dark'||(prefs.theme==='system'&&media.matches);const c=color==='white'&&!dark?'#45454c':Object.hasOwn(palette,h.color||'')?palette[color][dark?2:1]:presetAccent(color,dark);return ` style="--habit-color:${c};--habit-ink:${contrastInk(c)};--habit-readable:${readableAccent(c,dark)}"`}
@@ -90,3 +116,41 @@ if(start<old){for(const [field,base] of [['rules',baseRule],['targets',baseTarge
 // Without history, an interval should be anchored to the newly chosen start date.
 if(!recorded){const active=(h.rules||[]).filter(x=>x.from<=start).sort((a,b)=>b.from.localeCompare(a.from))[0];if(active&&active.period==='interval')active.anchor=start;}
 h.created=start;}
+// Compute individual and group streaks together in chronological order.
+function allStreaks812(hs,cache){
+ const streaks=hs.map(()=>({current:0,best:0}));
+ const rows=hs.map(h=>{
+  let row=cache.rows.get(h);
+  if(!row)cache.rows.set(h,row=new Uint8Array(cache.dates.size));
+  return row
+ });
+ const end=today();
+ let current=0,best=0;
+ for(const [k,i] of cache.dates){
+  let missed=false,recorded=false,gap=false;
+  for(let j=0;j<hs.length;j++){
+   const h=hs[j],st=streaks[j],row=rows[j];
+   if(k<h.created)continue;
+   if(!row[i]){
+    const a=assess81(h,k);
+    row[i]=!a?1:a.pending?4:a.ok?3:2
+   }
+   if(row[i]===1){
+    if(isBreak(h)&&planned(h,k)&&!neutral(h,k)){
+     gap=true;
+     if(k<end)st.current=0
+    }
+   }else if(row[i]===2){
+    recorded=missed=true;st.current=0
+   }else if(row[i]===3){
+    recorded=true;st.current++;if(st.current>st.best)st.best=st.current
+   }
+  }
+  if(gap){if(k<end)current=0;continue}
+  if(!recorded)continue;
+  if(missed)current=0;
+  else if(++current>best)best=current
+ }
+ hs.forEach((h,j)=>cache.series.set(h,streaks[j]));
+ return {current,best}
+}

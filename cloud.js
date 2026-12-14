@@ -50,7 +50,19 @@ async function cloudSync(force=null){
  cloud.busy=true;cloudStatus(ct('Syncing…','Синхронізація…'));
  try{
   const meta=cloudMeta();if(!meta){cloud.paused=true;throw Error('No trusted sync base')}
-  const remote=await pullChanges(meta);const local=snapshotNow();
+  const remote=await pullChanges(meta);
+  // An unchanged reply reuses the already validated base. Compare in place
+  // before cloning. Any difference falls through to normal conflict handling.
+  if(!force&&!cloud.conflict&&!cloud.paused&&!readFailed&&remote.snapshot===meta.base&&
+     remote.revision===meta.revision&&localStorage.getItem(CLOUD_PROFILE_POINTER)===activeCloudProfile){
+   const p={...prefs};
+   for(const k of cloudDevicePrefs)delete p[k];
+   if(JSON.stringify(p)===JSON.stringify(meta.base.preferences)&&JSON.stringify(state)===JSON.stringify(meta.base.data)){
+    cloudStatus(ct('Synced · revision '+meta.revision,'Синхронізовано · ревізія '+meta.revision));
+    syncRender();return true
+   }
+  }
+  const local=snapshotNow();
   if(remote.snapshot&&!validCloudSnapshot(remote.snapshot))throw Error('invalid_snapshot');
   if(remote.revision<meta.revision)throw Error('Cloud revision went backwards');
   const remoteData=remote.snapshot||meta.base;
