@@ -506,3 +506,17 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
     font-size: clamp(9px, 2.55vw, 12px);
   }
 }
+
+/* Habit feedback. Movement stays inside the card and respects reduced motion. */
+.ring span,.count-n { font-variant-numeric:tabular-nums }
+@keyframes gain82 { 0%{transform:scale(.68);opacity:.55} 55%{transform:scale(1.14)} 100%{transform:scale(1);opacity:1} }
+@keyframes revert82 { 0%{transform:scale(1.08)} 44%{transform:scale(.79);opacity:.58} 100%{transform:scale(1);opacity:1} }
+@keyframes day82 { 0%,100%{transform:scale(1)} 52%{transform:scale(1.055);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent-readable) 14%,transparent)} }
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=reduced]) .habit .gain82 svg {animation:gain82 var(--motion-complete) ease-out}
+ :root:not([data-motion=reduced]) .habit .revert82 svg {animation:revert82 var(--motion-complete) ease-out}
+ :root:not([data-motion=reduced]) .ring.day82 {animation:day82 540ms 110ms ease-in-out}
+ :root:not([data-motion=reduced]) .habit button:active:not(:disabled),
+ :root:not([data-motion=reduced]) #undoButton:active {transform:scale(.94);transition:transform 85ms ease-out}
+ :root[data-motion=full] .habit button:active:not(:disabled){transform:scale(.91)}
+}
