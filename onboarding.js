@@ -31,7 +31,7 @@ function buildDemoData(endDate=new Date()){
       if(n){data.counts[k][id]=n;if(n>=m.target)data.logs[k].push(id)}
     });
     if(goodRun)goodRun--;if(badRun)badRun--;
-  });return eight.seed(data);
+  });return data;
 }
 function loadDemo(){if(hasRecords()||readFailed){alert(t('Демодані можна завантажити лише у порожній застосунок.'));return}if(!confirm(t('Завантажити демодані в порожній застосунок?')))return;const data=buildDemoData();if(!valid(data)||!writeData(data,prefs))return;clearTransient();tab='today';settingsSection='';render();$('main').scrollTop=0}
 function emptyCard(kind){return `<div class="card empty-state"><div class="empty-icon">${icon(kind==='stats'?'stats':'checklist')}</div><h2>${t(kind==='stats'?'Твоя історія починається тут':'Почни з малого')}</h2><p>${t(kind==='stats'?'Статистика з’явиться після першої звички.':'Одна маленька звичка — гарний початок.')}</p><button class="primary" data-create-habit="1">${t('Створити звичку')}</button><button class="settings-action" data-templates="1">${t('Обрати шаблон')}</button></div>`}
