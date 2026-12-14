@@ -465,3 +465,44 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 .habit-menu svg{transform:rotate(90deg)}
 #view .habit button.mark{appearance:none;-webkit-appearance:none;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%;min-width:44px;min-height:44px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 #view .habit button.mark:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+
+/* Compact phone navigation. Keep the sidebar, pointer layouts and landscape intact. */
+@media (max-width: 540px) and (orientation: portrait) and (pointer: coarse) {
+  :root {
+    --nav-height: 62px;
+    --phone-inset: env(safe-area-inset-bottom, 0px);
+    --phone-gap: max(8px, calc(var(--phone-inset) - 13px));
+    --phone-side: clamp(10px, calc(20vw - 55px), 20px);
+  }
+  main { padding-bottom: calc(var(--nav-height) + var(--phone-gap) + 20px); }
+  .undo-banner { bottom: calc(var(--nav-height) + var(--phone-gap) + 16px); }
+  :root .nav {
+    left: var(--phone-side);
+    right: var(--phone-side);
+    bottom: var(--phone-gap);
+    padding: 4px;
+    border-color: color-mix(in srgb, var(--glass-edge) 64%, transparent);
+  }
+  :root .nav, :root[data-interface-style=detailed] .nav {
+    box-shadow: 0 5px 16px var(--glass-shade), inset 0 1px 1px color-mix(in srgb, var(--glass-highlight) 54%, transparent);
+  }
+  .nav::before {
+    background: linear-gradient(165deg, var(--glass-highlight), transparent 35%, transparent 80%, var(--glass-edge));
+    opacity: .32;
+  }
+  .nav .nav-pill {
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 4);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion=reduced]) .nav:not(.nav-dragging) .nav-pill {
+      transition-timing-function: cubic-bezier(.28,.72,.24,1), ease;
+    }
+  }
+  .nav button, .nav button.active, .nav .active {
+    flex: 1 1 0;
+    padding: 6px 0;
+    min-height: 52px;
+    font-size: clamp(9px, 2.55vw, 12px);
+  }
+}
