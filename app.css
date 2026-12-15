@@ -543,3 +543,41 @@ main.edge-held{transition:none}
  main{overscroll-behavior-y:none}
  .ht-pull-icon{transform:none!important}
 }
+
+/* Beta 1. The existing splash-out event still dismisses the launch screen. */
+@keyframes beta-symbol{
+  0%{opacity:0;transform:scale(.91)}
+  20%{opacity:1}
+  52%{transform:scale(1)}
+  60%{transform:scale(1.035)}
+  73%,100%{transform:scale(1)}
+}
+@keyframes beta-word{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes beta-column{from{transform:scaleY(.08)}to{transform:none}}
+@keyframes beta-fill{from{transform:scaleX(.08)}to{transform:none}}
+@keyframes beta-value{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-motion=full] #launchSplash{--motion-launch:1650ms}
+  :root[data-motion=smooth] #launchSplash{--motion-launch:1350ms}
+  #launchSplash.launch-running svg{animation:beta-symbol var(--motion-launch) ease-in-out both}
+  #launchSplash.launch-running .splash-ring{animation:splash-draw calc(var(--motion-launch) * .44) cubic-bezier(.36,.02,.22,1) both}
+  #launchSplash.launch-running .splash-check{animation:splash-draw calc(var(--motion-launch) * .28) ease-in-out calc(var(--motion-launch) * .23) both}
+  #launchSplash.launch-running .splash-word{animation:beta-word calc(var(--motion-launch) * .26) ease-out calc(var(--motion-launch) * .25) both}
+  :root[data-motion=smooth] #launchSplash.launch-running svg{animation-name:beta-value}
+  :root:not([data-motion=reduced]) #view.stats-reveal .stat-bars i,
+  :root:not([data-motion=reduced]) #view.review-reveal .e-bars i{
+    transform-origin:bottom;animation:beta-column var(--motion-progress) var(--motion-ease) backwards;
+  }
+  :root:not([data-motion=reduced]) #view.stats-reveal .bar i{
+    transform-origin:left;animation:beta-fill var(--motion-progress) var(--motion-ease) backwards;
+  }
+  #view.stats-reveal .metrics b,#view.review-reveal .e-metrics b,#view.year-reveal .heat-year{
+    animation:beta-value var(--motion-page) ease-out backwards;
+  }
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(2) i{animation-delay:16ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(3) i{animation-delay:32ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(4) i{animation-delay:48ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(5) i{animation-delay:64ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(6) i{animation-delay:80ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(7) i{animation-delay:96ms}
+}

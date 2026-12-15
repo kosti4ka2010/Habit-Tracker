@@ -128,12 +128,12 @@ document.addEventListener('click',e=>{
  case 'review':report=!report;render();break;
  case 'nowWeek':week=0;pick=-1;render();break;
  case 'prev':case 'nextWeek':week=Math.min(0,week+(b.dataset.eight==='prev'?-1:1));pick=-1;render();break;
- case 'bar':if(week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report'))review.outerHTML=stats();else render()}break;
+ case 'bar':if(week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{document.querySelector('#view')?.classList?.remove('review-reveal');const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report'))review.outerHTML=stats();else render()}break;
  case 'date':tab='today';selected=parseDate(x);render();$('main').scrollTop=0;break
  }
 });
 return {stats};
 })();
-// Habit Tracker 0.8.2 Alpha 2.1 — start after all classic scripts have loaded.
+// Habit Tracker 0.8.2 Beta 1 — start after all classic scripts have loaded.
 apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
 if(cloudEnabled)cloudCheck();
