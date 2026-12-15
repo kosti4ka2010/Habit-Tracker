@@ -543,3 +543,33 @@ main.edge-held{transition:none}
  main{overscroll-behavior-y:none}
  .ht-pull-icon{transform:none!important}
 }
+
+.day-block.folding83{overflow:hidden;overflow:clip}
+.day-block.closing83[open]>summary .release-chevron svg{transform:rotate(0)}
+@keyframes enter83{from{opacity:.58;translate:0 5px}to{opacity:1;translate:none}}
+@keyframes calendar83{from{opacity:.52;scale:.987}to{opacity:1;scale:none}}
+@keyframes toast83{0%,100%{opacity:0;translate:0 -6px}18%,76%{opacity:1;translate:none}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=reduced]) .nav.nav-dragging .nav-pill{transition:transform 55ms linear}
+  :root:not([data-motion=reduced]) #view:is(.tab-enter,.section-enter){animation-name:enter83}
+  :root:not([data-motion=reduced]) .calendar-enter83{animation:calendar83 var(--motion-page) var(--motion-ease);transform-origin:50% 0}
+  :root:not([data-motion=reduced]) .delight-toast{animation-name:toast83}
+  @supports (transition-behavior:allow-discrete){
+    :root:not([data-motion=reduced]) :is(dialog,.undo-banner){
+      opacity:0;translate:0 7px;
+      transition:opacity 135ms ease,translate 155ms ease,display 155ms allow-discrete,overlay 155ms allow-discrete;
+    }
+    :root:not([data-motion=reduced]) :is(dialog[open],.undo-banner:not([hidden])){
+      opacity:1;translate:none;animation:none;transition-duration:var(--motion-page);
+    }
+    :root:not([data-motion=reduced]) :is(dialog:not([open]),.undo-banner[hidden]){pointer-events:none}
+    :root:not([data-motion=reduced]) dialog::backdrop{
+      animation:none;opacity:0;transition:opacity 155ms ease,display 155ms allow-discrete,overlay 155ms allow-discrete;
+    }
+    :root:not([data-motion=reduced]) dialog[open]::backdrop{opacity:1}
+    @starting-style{
+      :root:not([data-motion=reduced]) :is(dialog[open],.undo-banner:not([hidden])){opacity:0;translate:0 7px}
+      :root:not([data-motion=reduced]) dialog[open]::backdrop{opacity:0}
+    }
+  }
+}
