@@ -285,18 +285,47 @@ if(cloudEnabled){setInterval(()=>{if(document.visibilityState==='visible'&&!clou
 
 /* v0.7.6 beta 2 — pull to refresh, using the same conflict-safe sync path. */
 function bindCloudPullRefresh(){
- if(!cloudEnabled||!activeCloudProfile)return;
+
  const main=document.querySelector('main');if(!main)return;
  const pill=document.createElement('div');pill.className='ht-pull-refresh';pill.hidden=true; pill.setAttribute('role','status');pill.setAttribute('aria-live','polite');
  pill.innerHTML='<span class="ht-pull-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.4 8a6.5 6.5 0 0 1 10.7-2L20 12M4 12l2.9 6A6.5 6.5 0 0 0 17.6 16"/></svg></span><span class="ht-pull-label"></span>';
  document.body.append(pill);const label=pill.querySelector('.ht-pull-label');
- let gesture=null, running=false, hideTimer;const threshold=76;
+ let gesture=null,running=false,hideTimer,settleTimer,showTimer;
+ const syncEnabled=!!(cloudEnabled&&activeCloudProfile);
+ const threshold=96;
  const blocked=()=>!!document.querySelector('dialog[open], #onboarding:not([hidden]), #launchSplash:not([hidden])');
- function show(text,phase,offset=0){clearTimeout(hideTimer);const rect=main.getBoundingClientRect();pill.style.left=(rect.left+rect.width/2)+'px';pill.style.setProperty('--ht-pull-offset',offset+'px');pill.dataset.phase=phase;label.textContent=text;pill.hidden=false;}
- function hide(){clearTimeout(hideTimer);pill.hidden=true;delete pill.dataset.phase;}
- function cancel(){gesture=null;if(!running&&(pill.dataset.phase==='pull'||pill.dataset.phase==='ready'))hide();}
+ function move(distance,held=false){
+  clearTimeout(settleTimer);
+  main.classList.toggle('edge-held',held);
+  main.classList.toggle('edge-return',!held);
+  main.style.transform=distance?'translate3d(0,'+distance+'px,0)':'';
+  if(!held&&!distance)settleTimer=setTimeout(()=>main.classList.remove('edge-return'),500);
+ }
+ function show(text,phase,offset){
+  clearTimeout(hideTimer);
+  const pull=phase==='pull'||phase==='ready';
+  pill.hidden=false;
+  pill.classList.toggle('edge-held',pull);
+  pill.style.transform='translate(-50%,-50%) translateY('+offset/2+'px)';
+  pill.style.opacity=pull?String(Math.min(1,Math.max(0,(offset-25)/23))):'1';
+  if(pill.dataset.phase!==phase){pill.dataset.phase=phase;label.textContent=text}
+ }
+ function hide(){
+  clearTimeout(hideTimer);clearTimeout(showTimer);
+  move(0);
+  if(pill.hidden)return;
+  pill.classList.remove('edge-held');
+  pill.style.opacity='0';pill.style.transform='translate(-50%,-85%)';
+  delete pill.dataset.phase;
+  hideTimer=setTimeout(()=>{pill.hidden=true},190);
+ }
+ function cancel(){
+  const active=gesture?.edge;
+  gesture=null;
+  if(active&&!running)hide()
+ }
  async function refresh(){
-  if(running)return;running=true;show(ct('Syncing…','Синхронізація…'),'syncing',48);
+  if(running)return;running=true;const start=performance.now();move(68);show(ct('Syncing…','Синхронізація…'),'syncing',68);
   let phase='error',text;
   try{
    if(!navigator.onLine)text=ct('Offline · data saved locally','Офлайн · дані збережено локально');
@@ -308,29 +337,58 @@ function bindCloudPullRefresh(){
    else if(!cloud.user||cloud.user.id!==activeCloudProfile)text=ct('Check Account & Sync','Перевір налаштування акаунта');
    else text=ct('Sync not completed · try again','Синхронізацію не завершено · повтори спробу');
   }catch{ text=ct('Sync not completed · try again','Синхронізацію не завершено · повтори спробу'); }
-  finally{running=false;show(text,phase,48);hideTimer=setTimeout(hide,1800);}
+  finally{
+   const finish=()=>{
+    running=false;
+    if(document.hidden||blocked()){hide();return}
+    show(text,phase,68);
+    showTimer=setTimeout(hide,phase==='done'?650:1650)
+   };
+   setTimeout(finish,Math.max(0,420-(performance.now()-start)));
+  }
  }
  main.addEventListener('touchstart',e=>{
-  if(running||e.touches.length!==1||main.scrollTop>1||blocked()||e.target.closest('input,textarea,select,[contenteditable],.sort-handle,.svg-choice-scroll')){cancel();return;}
-  const p=e.touches[0];gesture={x:p.clientX,y:p.clientY,id:p.identifier,started:false,ready:false};
+  cancel();
+  if(running||e.touches.length!==1||blocked()||e.target.closest('input,textarea,select,[contenteditable],.sort-handle,[data-drag],.svg-choice-scroll'))return;
+  if(pill.dataset.phase)hide();
+  const top=main.scrollTop<=1,bottom=main.scrollTop+main.clientHeight>=main.scrollHeight-1;
+  if(!top&&!bottom)return;
+  const p=e.touches[0],r=main.getBoundingClientRect();
+  pill.style.left=(r.left+r.width/2)+'px';
+  gesture={x:p.clientX,y:p.clientY,id:p.identifier,top,bottom,edge:0,ready:false}
  },{passive:true});
  main.addEventListener('touchmove',e=>{
-  if(!gesture||running)return;
-  if(e.touches.length!==1||blocked()){cancel();return;}
-  const p=e.touches[0];if(p.identifier!==gesture.id){cancel();return;}
-  const dx=p.clientX-gesture.x,dy=p.clientY-gesture.y;
-  if(!gesture.started){if(dy<-5||Math.abs(dx)>10&&Math.abs(dx)>dy){cancel();return;}if(dy<7)return;if(main.scrollTop>1||!e.cancelable){cancel();return;}gesture.started=true;}
-  if(e.cancelable)e.preventDefault();else{cancel();return;}
-  if(dy<=0){gesture.ready=false;hide();return;}
-  gesture.ready=dy>=threshold;const offset=Math.min(70,dy*.58);
-  show(gesture.ready?ct('Release to sync','Відпусти, щоб оновити'):ct('Pull to refresh','Потягни, щоб оновити'),gesture.ready?'ready':'pull',offset);
+  const g=gesture;if(!g||running)return;
+  const p=e.touches[0];
+  if(e.touches.length!==1||p.identifier!==g.id||!e.cancelable){cancel();return}
+  const dx=p.clientX-g.x,dy=p.clientY-g.y;
+  if(!g.edge){
+   if(Math.abs(dy)<1&&Math.abs(dx)<1)return;
+   if(Math.abs(dx)>=Math.abs(dy)||blocked()||(dy>0?!g.top:!g.bottom)){cancel();return}
+   g.edge=dy>0?1:-1
+  }
+  const distance=Math.max(0,dy*g.edge);
+  const sync=g.edge===1&&syncEnabled;
+  if(!motionAllowed()&&!sync){cancel();return}
+  e.preventDefault();
+  const travel=(sync?122:74)*(1-Math.exp(-distance/(sync?123:126)));
+  const offset=motionAllowed()?travel:(distance>12?64:0);
+  move(offset*g.edge,true);
+  g.ready=sync&&distance>=threshold;
+  if(!sync)return;
+  pill.style.setProperty('--angle',Math.min(1,distance/threshold)*210+'deg');
+  show(g.ready?ct('Release to sync','Відпусти, щоб синхронізувати'):ct('Pull to sync','Потягни, щоб синхронізувати'),g.ready?'ready':'pull',offset);
  },{passive:false});
- main.addEventListener('touchend',e=>{if(!gesture)return;const ready=gesture.ready&&gesture.started&&e.touches.length===0;gesture=null;if(ready)refresh();else hide();},{passive:true});
+ main.addEventListener('touchend',e=>{
+  if(!gesture)return;
+  const ready=gesture.ready&&e.touches.length===0&&!blocked();
+  if(!ready){cancel();return}
+  gesture=null;refresh()
+ },{passive:true});
  main.addEventListener('touchcancel',cancel,{passive:true});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+ window.addEventListener('resize',cancel);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();if(!running)hide()}})
 }
-
-
 // Delta v2: [path,value] sets a property; [path] removes an object key.
 // Apply only to a detached JSON tree at the exact acknowledged revision.
 function applyDelta(tree, ops) {

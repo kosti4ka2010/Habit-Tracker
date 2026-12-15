@@ -465,3 +465,119 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 .habit-menu svg{transform:rotate(90deg)}
 #view .habit button.mark{appearance:none;-webkit-appearance:none;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%;min-width:44px;min-height:44px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 #view .habit button.mark:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+
+/* Compact phone navigation. Keep the sidebar, pointer layouts and landscape intact. */
+@media (max-width: 540px) and (orientation: portrait) and (pointer: coarse) {
+  :root {
+    --nav-height: 62px;
+    --phone-inset: env(safe-area-inset-bottom, 0px);
+    --phone-gap: max(8px, calc(var(--phone-inset) - 13px));
+    --phone-side: clamp(10px, calc(20vw - 55px), 20px);
+  }
+  main { padding-bottom: calc(var(--nav-height) + var(--phone-gap) + 20px); }
+  .undo-banner { bottom: calc(var(--nav-height) + var(--phone-gap) + 16px); }
+  :root .nav {
+    left: var(--phone-side);
+    right: var(--phone-side);
+    bottom: var(--phone-gap);
+    padding: 4px;
+    border-color: color-mix(in srgb, var(--glass-edge) 64%, transparent);
+  }
+  :root .nav, :root[data-interface-style=detailed] .nav {
+    box-shadow: 0 5px 16px var(--glass-shade), inset 0 1px 1px color-mix(in srgb, var(--glass-highlight) 54%, transparent);
+  }
+  .nav::before {
+    background: linear-gradient(165deg, var(--glass-highlight), transparent 35%, transparent 80%, var(--glass-edge));
+    opacity: .32;
+  }
+  .nav .nav-pill {
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 4);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion=reduced]) .nav:not(.nav-dragging) .nav-pill {
+      transition-timing-function: cubic-bezier(.28,.72,.24,1), ease;
+    }
+  }
+  .nav button, .nav button.active, .nav .active {
+    flex: 1 1 0;
+    padding: 6px 0;
+    min-height: 52px;
+    font-size: clamp(9px, 2.55vw, 12px);
+  }
+}
+
+/* Habit feedback. Movement stays inside the card and respects reduced motion. */
+.ring span,.count-n { font-variant-numeric:tabular-nums }
+@keyframes gain82 { 0%{transform:scale(.68);opacity:.55} 55%{transform:scale(1.14)} 100%{transform:scale(1);opacity:1} }
+@keyframes revert82 { 0%{transform:scale(1.08)} 44%{transform:scale(.79);opacity:.58} 100%{transform:scale(1);opacity:1} }
+@keyframes day82 { 0%,100%{transform:scale(1)} 52%{transform:scale(1.055);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent-readable) 14%,transparent)} }
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=reduced]) .habit .gain82 svg {animation:gain82 var(--motion-complete) ease-out}
+ :root:not([data-motion=reduced]) .habit .revert82 svg {animation:revert82 var(--motion-complete) ease-out}
+ :root:not([data-motion=reduced]) .ring.day82 {animation:day82 540ms 110ms ease-in-out}
+ :root:not([data-motion=reduced]) .habit button:active:not(:disabled),
+ :root:not([data-motion=reduced]) #undoButton:active {transform:scale(.94);transition:transform 85ms ease-out}
+ :root[data-motion=full] .habit button:active:not(:disabled){transform:scale(.91)}
+}
+
+/* Keep native momentum, contain scroll chaining and leave navigation fixed. */
+main{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+main.edge-return{transition:transform 450ms cubic-bezier(.2,.86,.28,1.09)}
+main.edge-held{transition:none}
+.ht-pull-refresh{
+ top:env(safe-area-inset-top,0px);padding:9px 15px;font-size:13px;
+ font-weight:500;text-align:center;line-height:1.25;
+ background:color-mix(in srgb,var(--card) 86%,transparent);
+ box-shadow:0 3px 14px #0001;
+ transition:opacity 165ms ease,transform 320ms cubic-bezier(.2,.8,.25,1)
+}
+.ht-pull-refresh.edge-held{transition:none}
+.ht-pull-refresh.edge-held .ht-pull-icon{transform:rotate(var(--angle))}
+.ht-pull-refresh[data-phase=ready]{color:var(--accent-readable);border-color:currentColor}
+.ht-pull-refresh[data-phase=done] .ht-pull-icon svg{display:none}
+.ht-pull-refresh[data-phase=done] .ht-pull-icon::before{content:'✓';font-size:18px;font-weight:700}
+:root[data-motion=reduced] main{overscroll-behavior-y:none}
+:root[data-motion=reduced] .ht-pull-icon{transform:none!important}
+@media(prefers-reduced-motion:reduce){
+ main{overscroll-behavior-y:none}
+ .ht-pull-icon{transform:none!important}
+}
+
+/* Beta 1. The existing splash-out event still dismisses the launch screen. */
+@keyframes beta-symbol{
+  0%{opacity:0;transform:scale(.91)}
+  20%{opacity:1}
+  52%{transform:scale(1)}
+  60%{transform:scale(1.035)}
+  73%,100%{transform:scale(1)}
+}
+@keyframes beta-word{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes beta-column{from{transform:scaleY(.08)}to{transform:none}}
+@keyframes beta-fill{from{transform:scaleX(.08)}to{transform:none}}
+@keyframes beta-value{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-motion=full] #launchSplash{--motion-launch:1650ms}
+  :root[data-motion=smooth] #launchSplash{--motion-launch:1350ms}
+  #launchSplash.launch-running svg{animation:beta-symbol var(--motion-launch) ease-in-out both}
+  #launchSplash.launch-running .splash-ring{animation:splash-draw calc(var(--motion-launch) * .44) cubic-bezier(.36,.02,.22,1) both}
+  #launchSplash.launch-running .splash-check{animation:splash-draw calc(var(--motion-launch) * .28) ease-in-out calc(var(--motion-launch) * .23) both}
+  #launchSplash.launch-running .splash-word{animation:beta-word calc(var(--motion-launch) * .26) ease-out calc(var(--motion-launch) * .25) both}
+  :root[data-motion=smooth] #launchSplash.launch-running svg{animation-name:beta-value}
+  :root:not([data-motion=reduced]) #view.stats-reveal .stat-bars i,
+  :root:not([data-motion=reduced]) #view.review-reveal .e-bars i{
+    transform-origin:bottom;animation:beta-column var(--motion-progress) var(--motion-ease) backwards;
+  }
+  :root:not([data-motion=reduced]) #view.stats-reveal .bar i{
+    transform-origin:left;animation:beta-fill var(--motion-progress) var(--motion-ease) backwards;
+  }
+  #view.stats-reveal .metrics b,#view.review-reveal .e-metrics b,#view.year-reveal .heat-year{
+    animation:beta-value var(--motion-page) ease-out backwards;
+  }
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(2) i{animation-delay:16ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(3) i{animation-delay:32ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(4) i{animation-delay:48ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(5) i{animation-delay:64ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(6) i{animation-delay:80ms}
+  :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(7) i{animation-delay:96ms}
+}
