@@ -55,8 +55,8 @@ function resetAppearance(){if(!confirm(t('Скинути лише оформле
 
 
 // Personalization • v0.8.4
-Object.assign(dict,{'Персоналізація':'Personalization','Фото, палітри та картки':'Photos, palettes and cards','Узбережжя':'Coast','Орхідея':'Orchid','Осінь':'Autumn','Дата вгорі':'Date in header','Фото біля назви':'Photo beside title'})
-const personalRow84=['personal84','Персоналізація','Фото, палітри та картки','palette','#7954dd']
+Object.assign(dict,{'Персоналізація':'Personalization','Стиль, екран і різдвяна тема':'Style, screen and Christmas theme','Узбережжя':'Coast','Орхідея':'Orchid','Осінь':'Autumn','Дата вгорі':'Date in header','Фото біля назви':'Photo beside title'})
+const personalRow84=['personal84','Персоналізація','Стиль, екран і різдвяна тема','palette','#7954dd']
 const sets84=[
  ['coast','Coast','Узбережжя',['#ff726e','#ffad5b','#ffe287','#42db9c','#36d5ce','#419dff','#8682ff']],
  ['orchid','Orchid','Орхідея',['#fa5787','#ff97a4','#ffd8a3','#84dabc','#90c7ff','#9b91ff','#de85ff']],
@@ -78,19 +78,33 @@ const choices84={
  card84:[['classic','Classic','Класика'],['line','Stripe','Смуга'],['wash','Tint','Тон'],['square','Sharp','Кути']],
  dim84:[[50,'Soft','Легко'],[70,'Medium','Помірно'],[85,'Strong','Сильно']]
 }
+let personalTab84='style'
+function photoControls84(k){return `<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
+function identity84(u){
+ return `<div class="identity84"><span class="ht-profile-avatar">${activeCloudProfile===u.id&&prefs.avatar84?avatarMarkup84():esc(Array.from(u.display_name||u.username)[0].toUpperCase())}</span><div><b>${esc(u.display_name)}</b><small>@${esc(u.username)}</small></div></div>`
+}
+function localPhoto84(){
+ return `<div class="card hero84"><div class="pic84">${prefs.avatar84?avatarMarkup84():icon('profile')}</div><div><b>${ct('Local profile','Локальний профіль')}</b><small>${ct('Photo on this device only','Фото лише на цьому пристрої')}</small></div>${photoControls84('avatar84')}</div>`
+}
 function personal84(){
  const L=(en,uk)=>prefs.lang==='uk'?uk:en
  const group=(label,body)=>`<section class="card group84"><h2>${label}</h2>${body}</section>`
  const opts=k=>`<div class="opts84">${choices84[k].map(([v,en,uk])=>`<button data-opt84="${k}" data-val84="${v}" aria-pressed="${prefs[k]===v}">${L(en,uk)}</button>`).join('')}</div>`
- const photo=k=>`<div class="actions84"><button data-pick84="${k}">${prefs[k]?L('Replace','Замінити'):L('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button data-remove84="${k}">${L('Remove','Видалити')}</button>`:''}</div>`
- return `<div class="personal84">
- <div class="card hero84"><div class="pic84">${prefs.avatar84?avatarMarkup84():icon('profile')}</div><div><b>${L('Profile photo','Фото профілю')}</b><small>${activeCloudProfile?L('Syncs with this account','Синхронізується з акаунтом'):L('Local profile only','Лише локальний профіль')}</small></div>${photo('avatar84')}</div>
- ${group(L('Color palettes','Кольорові палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
- ${group(L('Wallpaper','Фон'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
+ const photo=photoControls84
+ const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0],p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0],dark=document.documentElement.dataset.resolvedTheme==='dark'
+ const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Screen','Екран'],['winter','Christmas','Різдво']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
+ if(personalTab84==='winter')return nav+holidaySettings()
+ if(personalTab84==='screen')return nav+`<div class="personal84">
  ${group(L('Habit cards','Картки звичок'),`<div class="habit sample84" style="--habit-color:${presetAccent('blue',true)}"><span>📖</span><div><b>${L('Reading','Читання')}</b>${prefs.showDescriptions?'<small>'+L('10 pages','10 сторінок')+'</small>':''}${prefs.showStreaks?'<small>'+L('Streak · 5','Серія · 5')+'</small>':''}</div><i>✓</i></div>${opts('card84')}<b>${L('Density','Щільність')}</b>${opts('density')}${prefToggle('showDescriptions','Показувати описи звичок')}${prefToggle('showStreaks','Показувати серії')}`)}
  ${group(L('Today','Сьогодні'),[['date84','Дата вгорі'],['portrait84','Фото біля назви'],['showProgress','Показувати прогрес дня'],['showCalendar','Показувати календар'],['hideCompleted','Приховувати виконані сьогодні']].filter(([k])=>k!=='portrait84'||prefs.avatar84).map(([k,n])=>prefToggle(k,n)).join('')+`<button data-preview-appearance="yes" class="primary">${L('View Today','Переглянути «Сьогодні»')}</button>`)}
- <div class="card">${appAppearance()}</div>
- <button data-reset84="yes">${L('Reset personalization','Скинути персоналізацію')}</button></div>`
+ ${group(L('Computer','Комп’ютер'),prefSelect('desktopLayout','Макет на комп’ютері',[['auto','Автоматична'],['mobile','Мобільний']]))}
+ </div>`
+ return nav+`<div class="personal84">
+ ${group(L('Theme','Тема'),`${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}<div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}</div><b>${t('Стиль інтерфейсу')}</b>${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}`)}
+ ${group(L('Color palettes','Кольорові палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
+ ${group(L('Wallpaper','Фон'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small><div class="settings-group">${appearanceRow('appearance-background','wallpaper','Фон застосунку','20 вбудованих фонів',`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
+ <div class="card pref-group">${appAppearance()}</div>
+ </div><div class="footer84">${appearancePreviewButton('Перегляд поточного оформлення')}<button class="settings-action" data-reset84="yes">${L('Reset personalization','Скинути персоналізацію')}</button></div>`
 }
 function change84(patch){
  const next=normalizePrefs({...prefs,...patch})
@@ -98,18 +112,27 @@ function change84(patch){
  if(activeCloudProfile&&patch.avatar84&&new TextEncoder().encode(JSON.stringify({...snapshotNow(),preferences:{...snapshotNow().preferences,avatar84:patch.avatar84}})).length>1536*1024)throw Error()
  localStorage.setItem(profileStorageKey('habit-tracker-prefs'),JSON.stringify(next))
  }catch{alert(ct('Not enough space. Nothing changed.','Бракує місця. Зміни не збережено.'));return false}
- prefs=next;apply();render();cloudSchedule();return true
+ prefs=next;apply();render();cloudSchedule()
+ if('avatar84' in patch)document.querySelector('#accountPanel')?.dispatchEvent(new Event('profilephoto'))
+ return true
 }
 document.addEventListener('click',e=>{
  const d=e.target.closest('button')?.dataset;if(!d)return
+ if(['style','screen','winter'].includes(d.page84)){personalTab84=d.page84;render();$('main').scrollTop=0;document.querySelector('[data-page84="'+personalTab84+'"]')?.focus({preventScroll:true});return}
  if(d.set84&&sets84.some(x=>x[0]===d.set84))change84({paletteStyle:d.set84,accent:'multi'})
  if(d.opt84&&Object.hasOwn(choices84,d.opt84)){const item=choices84[d.opt84].find(x=>String(x[0])===d.val84);if(item)change84({[d.opt84]:item[0]})}
- if(['avatar84','wall84'].includes(d.pick84))choose84(d.pick84)
- if(['avatar84','wall84'].includes(d.remove84)&&confirm(ct('Remove this photo?','Видалити це фото?')))change84({[d.remove84]:''})
- if(d.reset84&&confirm(ct('Restore cards, colors, wallpaper and Today defaults? Your avatar and habits stay.','Скинути картки, кольори, фон і вигляд «Сьогодні»? Аватарка й звички залишаться.'))){
- const def=defaultPrefs();change84(Object.fromEntries(['card84','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
+ if(d.pick84||d.remove84)photoAction84(d)
+
+ if(d.reset84&&confirm(ct('Reset theme, Christmas, cards, colors, wallpaper and Today? Your avatar and habits stay.','Скинути тему, різдвяний декор, картки, кольори, фон і вигляд «Сьогодні»? Аватарка й звички залишаться.'))){
+ const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','holiday','winterBackground','snow','winterDecor','card84','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
 })
 document.addEventListener('change',e=>{const k=e.target.dataset.pref;if(['date84','portrait84'].includes(k))change84({[k]:e.target.checked})},true)
+function photoAction84(d){
+ const k=d.pick84||d.remove84
+ if(!['wall84','avatar84'].includes(k))return
+ if(d.pick84)choose84(k)
+ else if(confirm(ct('Remove this photo?','Видалити це фото?')))change84({[k]:''})
+}
 function choose84(key){
  const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp'
  file.onchange=async()=>{
@@ -117,7 +140,7 @@ function choose84(key){
  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024)return alert(ct('Choose a JPG, PNG or WebP up to 20 MB.','Вибери JPG, PNG або WebP до 20 МБ.'))
  const url=URL.createObjectURL(f),im=new Image()
  try{im.src=url;await im.decode();if(!im.naturalWidth||im.naturalWidth*im.naturalHeight>60000000)throw Error()
- if(tab==='settings'&&settingsSection==='personal84'&&!document.documentElement.hasAttribute('data-ht83-mask'))crop84(im,key)
+ if(tab==='settings'&&(key==='wall84'?settingsSection==='personal84':settingsSection==='account'&&(!activeCloudProfile||document.querySelector('#accountPanel[open]')))&&!document.documentElement.hasAttribute('data-ht83-mask'))crop84(im,key)
  }catch{alert(ct('Could not open this photo. Try a smaller JPG.','Не вдалося відкрити фото. Спробуй менший JPG.'))}finally{URL.revokeObjectURL(url)}
  };file.click()
 }
