@@ -97,15 +97,17 @@ async function verifyPassword(password, stored, pepper) {
   return constantTimeEqual(await derivePassword(password, pepper, salt), expected);
 }
 
-async function newSession(db, userId, expectedHash) {
+async function newSession(db, userId, expectedHash,cid) {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + SESSION_SECONDS;
   await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
   const added=await db.prepare(
-    `INSERT INTO sessions (token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=? AND (role='owner' OR ${allowedLogin})`
-  ).bind(tokenHash,now,expires,userId,expectedHash).run();
+    `INSERT INTO sessions (token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=? AND (role='owner' OR ${allowedLogin})
+       AND ((?='' AND NOT EXISTS(SELECT 1 FROM ht83_keys WHERE user_id=users.id AND dual=1))
+       OR EXISTS(SELECT 1 FROM ht83_keys WHERE user_id=users.id AND cid=?))`
+  ).bind(tokenHash,now,expires,userId,expectedHash,cid,cid).run();
   if(!added.meta.changes)return null;
   return token;
 }
@@ -228,12 +230,14 @@ export async function onRequest({ request, env }) {
   }
   if (!sameOrigin(request)) return json({ ok: false, error: 'invalid_request' }, 403);
 
+  if(request.headers.get('X-HT-Security')==='1')return security83.handle({request,env});
   const body = await readBody(request);
   if (!body || typeof body.action !== 'string') {
     return json({ ok: false, error: 'invalid_request' }, 400);
   }
 
   try {
+    if(body.action==='login'||body.action==='register')await security83.init83(env.DB);
     if (body.action.startsWith('account_'))return await accountAction(env,request,body);
     if (body.action === 'logout') {
       const token = cookieValue(request, COOKIE);
@@ -249,7 +253,7 @@ export async function onRequest({ request, env }) {
     }
 
     const usernameInput = typeof body.username === 'string' ? body.username.trim() : '';
-    if (!validUsername(usernameInput) || !validPassword(body.password)) {
+    if (!validUsername(usernameInput) || (!(body.action==='login'&&body.proof)&&!validPassword(body.password))) {
       return json({
         ok: false,
         error: body.action === 'login' ? 'invalid_credentials' : 'invalid_fields'
@@ -323,15 +327,19 @@ export async function onRequest({ request, env }) {
 
     if (!user) {
       const dummySalt = encoder.encode('habit-tracker-dummy-salt').slice(0, 16);
-      await derivePassword(body.password, env.AUTH_PASSWORD_PEPPER, dummySalt);
+      await derivePassword(validPassword(body.password)?body.password:"invalid_login", env.AUTH_PASSWORD_PEPPER, dummySalt);
       return json({ ok: false, error: 'invalid_credentials' }, 401);
     }
-    if (!(await verifyPassword(body.password, user.password_hash, env.AUTH_PASSWORD_PEPPER))) {
+    const record=await security83.getKey(env.DB,user.id);
+    if(body.proof){
+      if(!record||!await security83.proof83(env,request,body,user,record,'login'))return fail('invalid_credentials',401);
+    }else if(record?.dual)return fail('invalid_credentials',401);
+    if ((!body.proof||record.dual)&&(!validPassword(body.password)||!await verifyPassword(body.password, user.password_hash, env.AUTH_PASSWORD_PEPPER))) {
       return json({ ok: false, error: 'invalid_credentials' }, 401);
     }
 
     if(user.role!=='owner'&&(await flags(env.DB,user)).blocked>Date.now()/1000)return fail('suspended',403);
-    const token = await newSession(env.DB, user.id, user.password_hash);
+    const token = await newSession(env.DB, user.id, user.password_hash,body.proof?record.cid:'');
     if(!token)return fail('suspended',403);
     user.must_change=user.role==='user'&&!!(await flags(env.DB,user)).must_change;
     return json({
@@ -525,3 +533,152 @@ async function housekeeping(db){
   ]);
 }
 
+
+const security83=(()=>{
+// Shared by the browser lock and the preview API. Only ES256, verified users.
+const wa83=(()=>{
+ const enc=new TextEncoder();
+ const pack=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ function bytes(s){
+   if(typeof s!=='string'||!s.length||s.length>4096||!/^[a-zA-Z0-9_-]+$/.test(s))throw Error('format');
+   const v=Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+   if(pack(v)!==s)throw Error('encoding');
+   return v
+ }
+ function signature(d){
+   if(d[0]!==48||d[1]!==d.length-2)throw Error('signature');
+   let i=2;const out=new Uint8Array(64);
+   for(let end of [32,64]){
+     if(d[i++]!==2)throw Error('integer');
+     let n=d[i++];if(n<1||n>33||i+n>d.length||d[i]>127)throw Error('length');
+     if(d[i]===0&&n>1){if(d[i+1]<128)throw Error('padding');i++;n--}
+     if(n>32)throw Error('size');out.set(d.subarray(i,i+n),end-n);i+=n
+   }
+   if(i!==d.length)throw Error('extra');return out
+ }
+ async function verify(record,p,challenge,origin){
+   try{
+     if(!record||!p||!record.cid||record.cid!==p.cid)return false;
+     bytes(p.cid);
+     const cd=bytes(p.client),c=JSON.parse(new TextDecoder().decode(cd)),a=bytes(p.auth);
+     if(c.type!=='webauthn.get'||c.origin!==origin||c.crossOrigin||c.challenge!==challenge||a.length<37||(a[32]&5)!==5)return false;
+     const digest=x=>crypto.subtle.digest('SHA-256',x);
+     if(pack(a.slice(0,32))!==pack(await digest(enc.encode(new URL(origin).hostname))))return false;
+     const key=await crypto.subtle.importKey('spki',bytes(record.pub),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+     return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature(bytes(p.sig)),new Uint8Array([...a,...new Uint8Array(await digest(cd))]))
+   }catch{return false}
+ }
+ return {pack,bytes,verify}
+})();
+const enc=new TextEncoder(), COOKIE='__Host-ht_session', MAX_AGE=90*86400;
+const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
+const sha=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))));
+const token=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
+const normalize=s=>typeof s==='string'?s.replace(/[ -]/g,'').toLowerCase():'';
+const fail=(error,status=400)=>json({ok:false,error},status);
+const good=x=>json({ok:true,...x});
+const time=()=>Math.floor(Date.now()/1000);
+const live='EXISTS(SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>unixepoch())';
+const keyed='EXISTS(SELECT 1 FROM users WHERE id=? AND password_hash=?)';
+function cookie(req){for(const part of (req.headers.get('Cookie')||'').split(';')){const at=part.indexOf('=');if(at>=0&&part.slice(0,at).trim()===COOKIE){const t=part.slice(at+1).trim();return /^[A-Za-z0-9_-]{40,50}$/.test(t)?t:''}}return ''}
+async function mac(env,...fields){const k=await crypto.subtle.importKey('raw',enc.encode(env.AUTH_PASSWORD_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(JSON.stringify(['ht83',...fields])))))}
+const validPassword=v=>typeof v==='string'&&[...v].length>=8&&[...v].length<=128&&enc.encode(v).length<=512;
+const schema=[
+ `CREATE TABLE IF NOT EXISTS ht83_kit(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, generation TEXT NOT NULL, binding TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+ `CREATE TABLE IF NOT EXISTS ht83_codes(user_id TEXT NOT NULL REFERENCES ht83_kit(user_id) ON DELETE CASCADE,digest TEXT NOT NULL,used_at INTEGER,PRIMARY KEY(user_id,digest))`,
+ `CREATE TABLE IF NOT EXISTS ht83_log(session_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,started INTEGER NOT NULL,device_hash TEXT,platform TEXT,browser TEXT,city TEXT,country TEXT,observed INTEGER,alert INTEGER NOT NULL DEFAULT 0 CHECK(alert IN (0,1,2)))`,
+ `CREATE INDEX IF NOT EXISTS ht83_log_user ON ht83_log(user_id,started)`,
+ `CREATE TABLE IF NOT EXISTS ht83_devices(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_hash TEXT NOT NULL,last_seen INTEGER NOT NULL,PRIMARY KEY(user_id,device_hash))`,
+ `CREATE TRIGGER IF NOT EXISTS ht83_session_log AFTER INSERT ON sessions BEGIN INSERT OR IGNORE INTO ht83_log(session_hash,user_id,started,alert) VALUES(NEW.token_hash,NEW.user_id,NEW.created_at,1); END`,
+ `INSERT OR IGNORE INTO ht83_log(session_hash,user_id,started,alert) SELECT token_hash,user_id,created_at,0 FROM sessions WHERE expires_at>unixepoch()`
+];
+async function securitySetup(db){if(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='ht83_session_log'").first())return;await db.batch(schema.map(s=>db.prepare(s)))}
+function deviceInfo(req,locationAllowed){const ua=(req.headers.get('User-Agent')||'').slice(0,600);const platform=/iPad|iPhone|iPod/.test(ua)?'iOS / iPadOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Macintosh|Mac OS X/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'Unknown';const browser=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Chrome\//.test(ua)||/CriOS\//.test(ua)?'Chrome':/Firefox\//.test(ua)||/FxiOS\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Unknown';const city=locationAllowed&&typeof req.cf?.city==='string'?req.cf.city.slice(0,80):null,country=locationAllowed&&typeof req.cf?.country==='string'&&/^[A-Z]{2}$/.test(req.cf.country)?req.cf.country:null;return {platform,browser,city,country}}
+async function observe(env,req,id,sid,device,locationAllowed){if(!/^[a-f0-9]{32}$/.test(device||''))return;const db=env.DB,d=await mac(env,'device',id,device),m=deviceInfo(req,locationAllowed);await db.batch([
+ db.prepare(`UPDATE ht83_log SET device_hash=?,platform=?,browser=?,city=?,country=?,observed=unixepoch(),alert=CASE WHEN alert=1 AND EXISTS(SELECT 1 FROM ht83_devices WHERE user_id=? AND device_hash=?) THEN 0 ELSE alert END WHERE user_id=? AND session_hash=? AND observed IS NULL AND ${live}`).bind(d,m.platform,m.browser,m.city,m.country,id,d,id,sid,id,sid),
+ db.prepare(`INSERT INTO ht83_devices(user_id,device_hash,last_seen) SELECT ?,?,unixepoch() WHERE ${live} ON CONFLICT(user_id,device_hash) DO UPDATE SET last_seen=excluded.last_seen WHERE ht83_devices.last_seen<unixepoch()-3600`).bind(id,d,id,sid)
+])}
+async function kitInfo(env,id){const row=await env.DB.prepare('SELECT k.generation,k.binding,k.created_at,u.password_hash FROM ht83_kit k JOIN users u ON u.id=k.user_id WHERE k.user_id=?').bind(id).first();if(!row||row.binding!==await mac(env,'binding',id,row.password_hash))return {remaining:0,total:0};const c=await env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(used_at IS NULL),0) remaining FROM ht83_codes WHERE user_id=?').bind(id).first();return {remaining:Number(c.remaining),total:Number(c.total),created_at:row.created_at}}
+async function list(env,id,sid){const db=env.DB;const rows=(await db.prepare(`SELECT l.session_hash,l.started,l.platform,l.browser,l.city,l.country,l.observed,l.alert,CASE WHEN s.token_hash IS NULL THEN 0 ELSE 1 END active FROM ht83_log l LEFT JOIN sessions s ON s.token_hash=l.session_hash AND s.expires_at>unixepoch() WHERE l.user_id=? AND (l.started>? OR s.token_hash IS NOT NULL) ORDER BY l.started DESC LIMIT 100`).bind(id,time()-MAX_AGE).all()).results;const history=await Promise.all(rows.map(async r=>({key:await sha('ht83:'+r.session_hash),current:r.session_hash===sid,started:r.started,platform:r.platform,browser:r.browser,city:r.city,country:r.country,observed:r.observed,active:!!r.active,alert:r.alert===1&&r.session_hash!==sid})));return {history,kit:await kitInfo(env,id)}}
+async function generate(env,req,user,b){const db=env.DB,id=user.id;const check=await recheckPassword(env,req,user,b.password);if(check.error)return check.error;const codes=Array.from({length:10},()=>token().toUpperCase());const generation=token();const binding=await mac(env,'binding',id,check.hash);const digests=await Promise.all(codes.map(c=>mac(env,'code',id,generation,c.toLowerCase())));const guard=`${keyed} AND ${live}`;const args=[id,check.hash,id,check.session];const statements=[
+ db.prepare(`DELETE FROM ht83_kit WHERE user_id=? AND ${guard}`).bind(id,...args),
+ db.prepare(`INSERT INTO ht83_kit(user_id,generation,binding,created_at) SELECT ?,?,?,unixepoch() WHERE ${guard}`).bind(id,generation,binding,...args),
+ ...digests.map(d=>db.prepare('INSERT INTO ht83_codes(user_id,digest) SELECT ?,? WHERE EXISTS(SELECT 1 FROM ht83_kit WHERE user_id=? AND generation=?)').bind(id,d,id,generation))];const result=await db.batch(statements);if(result[1].meta.changes!==1)return fail('account_changed',409);return good({codes:codes.map(c=>c.match(/.{8}/g).join('-')),remaining:10})}
+async function rate(env,req,username){const db=env.DB,w=Math.floor(time()/900);const keys=await Promise.all([mac(env,'recover-ip',req.headers.get('CF-Connecting-IP')||'unknown'),mac(env,'recover-user',username)]);const r=await db.batch(keys.map(k=>db.prepare(`INSERT INTO auth_limits(bucket,window,attempts) VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN auth_limits.window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window RETURNING attempts`).bind('ht83:'+k,w)));return (r[0].results[0]?.attempts||0)>30||(r[1].results[0]?.attempts||0)>8}
+async function recover(env,req,b){const db=env.DB,name=typeof b.username==='string'?b.username.trim().toLowerCase():'',code=normalize(b.code);if(!/^[a-z0-9_]{3,32}$/.test(name)||!/^[a-f0-9]{32}$/.test(code)||!validPassword(b.next))return fail('invalid_fields');if(await rate(env,req,name))return fail('try_later',429);const u=await db.prepare('SELECT u.id,u.password_hash,k.generation,k.binding FROM users u LEFT JOIN ht83_kit k ON k.user_id=u.id WHERE u.username=?').bind(name).first();if(!u?.generation||u.binding!==await mac(env,'binding',u.id,u.password_hash))return fail('bad_code');const id=u.id,d=await mac(env,'code',id,u.generation,code);if(!await db.prepare('SELECT 1 FROM ht83_codes WHERE user_id=? AND digest=? AND used_at IS NULL').bind(id,d).first())return fail('bad_code');const hash=await hashPassword(b.next,env.AUTH_PASSWORD_PEPPER),newBinding=await mac(env,'binding',id,hash);const statements=[
+ db.prepare(`UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND EXISTS(SELECT 1 FROM ht83_kit k JOIN ht83_codes c ON c.user_id=k.user_id WHERE k.user_id=? AND k.generation=? AND k.binding=? AND c.digest=? AND c.used_at IS NULL)`).bind(hash,id,u.password_hash,id,u.generation,u.binding,d),
+ db.prepare(`UPDATE ht83_codes SET used_at=unixepoch() WHERE user_id=? AND digest=? AND used_at IS NULL AND ${keyed}`).bind(id,d,id,hash),
+ db.prepare(`UPDATE ht83_kit SET binding=? WHERE user_id=? AND generation=? AND ${keyed}`).bind(newBinding,id,u.generation,id,hash),
+ db.prepare(`DELETE FROM sessions WHERE user_id=? AND ${keyed}`).bind(id,id,hash),
+ db.prepare(`UPDATE account_security SET recovery_hash=NULL WHERE user_id=? AND ${keyed}`).bind(id,id,hash),
+ db.prepare(`UPDATE ht_people SET must_change=0 WHERE uid=? AND ${keyed}`).bind(id,id,hash)];const result=await db.batch(statements);return result[0].meta.changes===1?good({}):fail('bad_code')}
+async function sessionAction(env,id,sid,b){const db=env.DB;if(typeof b.key!=='string'||!/^[a-f0-9]{64}$/.test(b.key))return fail('invalid_fields');const rows=(await db.prepare('SELECT session_hash FROM ht83_log WHERE user_id=? AND session_hash<>? AND started>? ORDER BY started DESC LIMIT 100').bind(id,sid,time()-MAX_AGE).all()).results;let target;for(const r of rows)if(await sha('ht83:'+r.session_hash)===b.key){target=r.session_hash;break}if(!target)return fail('account_changed',409);const stmts=[];if(b.action==='reject_login'||b.action==='end_session')stmts.push(db.prepare(`DELETE FROM sessions WHERE user_id=? AND token_hash=? AND ${live}`).bind(id,target,id,sid));if(b.action==='reject_login'||b.action==='ack_login')stmts.push(db.prepare(`UPDATE ht83_log SET alert=2 WHERE user_id=? AND session_hash=? AND ${live}`).bind(id,target,id,sid));await db.batch(stmts);return good({})}
+// Time-limited owner-assisted recovery. Only ordinary accounts; requires owner password and live session.
+async function issueRecovery(env,req,owner,b){
+ if(owner.role!=='owner')return fail('forbidden',403);
+ const name=typeof b.username==='string'?b.username.trim().toLowerCase():'';
+ if(!/^[a-z0-9_]{3,32}$/.test(name)||b.confirm!==name)return fail('invalid_fields');
+ const check=await recheckPassword(env,req,owner,b.password);if(check.error)return check.error;
+ const db=env.DB,target=await db.prepare("SELECT id FROM users WHERE username=? AND role='user'").bind(name).first();if(!target)return fail('invalid_fields');
+ const code=hex(crypto.getRandomValues(new Uint8Array(32))).toUpperCase(),expiry=time()+900;
+ const digest='v2:'+expiry+':'+await sha('recovery-v2:'+target.id+':'+code);
+ const result=await db.batch([
+  db.prepare(`INSERT INTO account_security(user_id,recovery_hash) SELECT id,? FROM users WHERE id=? AND username=? AND role='user' AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner' AND password_hash=?) AND ${live} ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash`).bind(digest,target.id,name,owner.id,check.hash,owner.id,check.session),
+  db.prepare("INSERT INTO ht_events(action,subject) SELECT 'issue_recovery',? WHERE changes()>0").bind(name)
+ ]);
+ return result[0].meta.changes===1?good({code:code.match(/.{8}/g).join('-'),expires:expiry}):fail('account_changed',409)
+}
+async function handle({request,env}){
+ if(!env?.DB||!env.AUTH_PASSWORD_PEPPER)return fail('not_configured',503);
+ if(request.method!=='POST'||!sameOrigin(request)||request.headers.get('Origin')!==new URL(request.url).origin||!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json'))return fail('invalid_request',403);
+ try{const raw=await limitedText(request,8192);let b;try{b=JSON.parse(raw)}catch{return fail('invalid_request')};if(!b||typeof b.action!=='string')return fail('invalid_request');await setup(env.DB);if(b.action==='challenge')return await challenge83(env,request,b);
+ await init83(env.DB);if(b.action==='recover_kit')return await recover(env,request,b);const user=await currentUser(env.DB,request);if(!user||user.id!==b.account)return fail('not_authenticated',401);const value=cookie(request);if(!value)return fail('not_authenticated',401);const sid=await sha(value),id=user.id;
+ if(['enroll','remove'].includes(b.action))return await manage83(env,request,b,user);
+ if(b.action==='check'){await observe(env,request,id,sid,b.device,b.location===true);await env.DB.batch([env.DB.prepare('DELETE FROM ht83_log WHERE user_id=? AND started<? AND NOT EXISTS(SELECT 1 FROM sessions WHERE token_hash=ht83_log.session_hash AND expires_at>unixepoch())').bind(id,time()-MAX_AGE),env.DB.prepare('DELETE FROM ht83_devices WHERE user_id=? AND last_seen<?').bind(id,time()-MAX_AGE)]);const key=await getKey(env.DB,id);return good({...await list(env,id,sid),key:key?{cid:key.cid,dual:!!key.dual}:null})}
+ if(b.action==='owner_issue_recovery')return await issueRecovery(env,request,user,b);
+ if(b.action==='generate_kit'){if(user.role==='user'&&(await flags(env.DB,user)).must_change)return fail('change_required',403);return await generate(env,request,user,b)}
+ if(['ack_login','reject_login','end_session'].includes(b.action))return await sessionAction(env,id,sid,b);
+ return fail('invalid_request');
+ }catch(e){console.error('Security request failed',e?.name==='NotSupportedError'?'crypto_not_supported':'unexpected_error');return fail('server_unavailable',503)}
+}
+const keys83=[
+'CREATE TABLE IF NOT EXISTS ht83_keys(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,cid TEXT UNIQUE NOT NULL,pub TEXT NOT NULL,dual INTEGER NOT NULL)',
+'CREATE TABLE IF NOT EXISTS ht83_used(nonce TEXT PRIMARY KEY,expires INTEGER NOT NULL)',
+'CREATE TRIGGER IF NOT EXISTS ht83_reset AFTER UPDATE OF password_hash ON users BEGIN DELETE FROM ht83_keys WHERE user_id=NEW.id; END'
+];
+async function init83(db){
+ if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE name='ht83_reset' AND type='trigger'").first())await db.batch(keys83.map(s=>db.prepare(s)));
+ await securitySetup(db)
+}
+async function challenge83(env,req,b){
+ const username=String(b.username||'').trim().toLowerCase(),origin=new URL(req.url).origin;
+ if(!validUsername(username)||!['login','enroll','remove'].includes(b.use))return fail('invalid_fields');
+ const exp=time()+120,nonce=token();
+ return good({nonce,exp,challenge:await mac(env,origin,b.use,username,nonce,exp)})
+}
+async function proof83(env,req,b,user,record,use){
+ const {nonce,exp,proof}=b,origin=new URL(req.url).origin;
+ if(!Number.isSafeInteger(exp)||exp<time()||exp>time()+120||!/^[a-f0-9]{32}$/.test(nonce))return false;
+ const challenge=await mac(env,origin,use,user.username,nonce,exp);
+ if(!await wa83.verify(record,proof,challenge,origin))return false;
+ const r=await env.DB.batch([env.DB.prepare('DELETE FROM ht83_used WHERE expires<unixepoch()'),env.DB.prepare('INSERT OR IGNORE INTO ht83_used SELECT ?,? WHERE ?>=unixepoch()').bind(nonce,exp,exp)]);
+ return r[1].meta.changes===1
+}
+const getKey=(db,id)=>db.prepare('SELECT cid,pub,dual FROM ht83_keys WHERE user_id=?').bind(id).first();
+async function manage83(env,req,b,user){
+ const c=await recheckPassword(env,req,user,b.password);if(c.error)return c.error;
+ const db=env.DB,id=user.id,existing=await getKey(db,id);
+ if((await flags(db,user)).must_change)return fail('change_required',403);
+ const guard=live+' AND '+keyed,args=[id,c.session,id,c.hash];
+ if(b.action==='remove'){
+   if(!existing||!await proof83(env,req,b,user,existing,'remove'))return fail('invalid_credentials',403);
+   const r=await db.prepare('DELETE FROM ht83_keys WHERE user_id=? AND cid=? AND '+guard).bind(id,existing.cid,...args).run();
+   return r.meta.changes?good({}):fail('account_changed',409)
+ }
+ if(existing||!b.key||!await proof83(env,req,b,user,b.key,'enroll'))return fail('invalid_credentials',403);
+ if(b.dual&&!(await kitInfo(env,id)).remaining)return fail('kit_required');
+ const r=await db.prepare('INSERT OR IGNORE INTO ht83_keys SELECT ?,?,?,? WHERE '+guard).bind(id,b.key.cid,b.key.pub,b.dual?1:0,...args).run();
+ return r.meta.changes?good({}):fail('account_changed',409)
+}
+
+return {handle,init83,getKey,proof83};})();
