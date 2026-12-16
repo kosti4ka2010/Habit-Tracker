@@ -581,3 +581,36 @@ main.edge-held{transition:none}
   :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(6) i{animation-delay:80ms}
   :root[data-motion=full] #view:is(.stats-reveal,.review-reveal) :is(.stat-bars,.e-bars)>:nth-child(7) i{animation-delay:96ms}
 }
+
+html body :is(#ht83-settings,#ht83-account){background:var(--bg);color:var(--ink);width:min(94vw,460px);border:1px solid var(--line);padding:0 18px 24px;overscroll-behavior:contain}
+html body :is(#ht83-settings,#ht83-account) header{position:sticky;top:0;background:var(--bg);padding:14px 0;z-index:2}
+html body :is(#ht83-settings,#ht83-account) h2{font-size:22px;line-height:1.18;letter-spacing:-.55px}
+html body :is(#ht83-settings,#ht83-account) header button{width:38px;min-height:38px;height:38px;flex:none;border-radius:50%;font-size:21px;padding:0;background:var(--card);color:var(--ink)}
+html body :is(#ht83-settings,#ht83-account) section,html body :is(#ht83-settings,#ht83-account) form,html body :is(#ht83-settings,#ht83-account) [data-fields]{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;border:0;padding:0;margin:0;overflow-wrap:anywhere}
+html body :is(#ht83-settings,#ht83-account) p{margin:0;line-height:1.45}
+html body :is(#ht83-settings,#ht83-account) [role=status]:not(:empty){padding:10px;margin-bottom:12px;border-radius:12px;background:var(--card);font-size:14px}
+html body :is(#ht83-settings,#ht83-account) .sLead{display:grid;gap:4px;padding:20px;border-radius:22px;background:radial-gradient(circle at 95% 100%,#3aabf12b,transparent 60%),linear-gradient(115deg,#778cff24,transparent),var(--card)}
+html body :is(#ht83-settings,#ht83-account) .sLead strong{font-size:24px;letter-spacing:-.6px}
+html body :is(#ht83-settings,#ht83-account) .sLead button{margin-top:10px;border-radius:14px;font-size:15px}
+html body :is(#ht83-settings,#ht83-account) .sList{border-radius:19px;overflow:hidden;background:var(--card);padding:0 14px}
+html body :is(#ht83-settings,#ht83-account) .sTile{background:transparent;box-shadow:none;border:0;border-radius:0;color:inherit;width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) 12px;align-items:center;text-align:left;gap:12px;padding:16px 0;margin:0;line-height:1.3}
+html body :is(#ht83-settings,#ht83-account) .sTile+.sTile{border-top:1px solid var(--line)}
+html body :is(#ht83-settings,#ht83-account) .sTile span{display:grid;place-items:center;border-radius:11px;color:white;height:36px}
+html body :is(#ht83-settings,#ht83-account) .sTile svg{width:23px;height:23px}
+html body :is(#ht83-settings,#ht83-account) .sTile b{font-size:16px;font-weight:600}
+html body :is(#ht83-settings,#ht83-account) .sTile i{width:9px;height:9px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg)}
+html body :is(#ht83-settings,#ht83-account) .sTile:focus-visible{outline-offset:-3px}
+html body :is(#ht83-settings,#ht83-account) .sTile:active{opacity:.6}
+html body :is(#ht83-settings,#ht83-account) small,html body :is(#ht83-settings,#ht83-account) .hint{display:block;text-align:left;font-size:14px;font-weight:400;color:var(--muted);line-height:1.4;margin:0}
+html body :is(#ht83-settings,#ht83-account) .sBack{justify-self:start;font-size:16px;background:transparent;color:inherit;padding:0 10px 0 0}
+html body :is(#ht83-settings,#ht83-account) .sDanger{background:var(--card);color:#ed4b48;border-radius:16px;padding:12px}
+html body :is(#ht83-settings,#ht83-account) label{margin:0;font-size:15px;font-weight:500}
+html body :is(#ht83-settings,#ht83-account) input:not([type=checkbox]),html body :is(#ht83-settings,#ht83-account) select,html body :is(#ht83-settings,#ht83-account) code,html body :is(#ht83-settings,#ht83-account) .ht83-device{background:var(--card);border-radius:14px;border:1px solid var(--line);color:inherit;font-size:16px;padding:13px;margin:0}
+html body :is(#ht83-settings,#ht83-account) .ht83-loc,html body :is(#ht83-settings,#ht83-account) .ht83-check{flex-direction:row-reverse;justify-content:space-between;padding:14px;background:var(--card);border-radius:16px;line-height:1.35}
+html body :is(#ht83-settings,#ht83-account) input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;min-height:0;background:#89899080;padding:3px;margin:0;border:0;border-radius:20px}
+html body :is(#ht83-settings,#ht83-account) input[type=checkbox]:before{display:block;content:"";width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 4px #0003}
+html body :is(#ht83-settings,#ht83-account) input:checked{background:#209e61}
+html body :is(#ht83-settings,#ht83-account) input:checked:before{transform:translateX(18px)}
+html body :is(#ht83-settings,#ht83-account) input:disabled{opacity:.45}
+@media(max-width:540px){html body :is(#ht83-settings,#ht83-account){inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100dvh;border:0;border-radius:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+html body :is(#ht83-settings,#ht83-account) header{padding-top:calc(16px + env(safe-area-inset-top))}}
