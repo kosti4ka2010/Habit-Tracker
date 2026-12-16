@@ -405,7 +405,7 @@ const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())
  return {init};
 })();
 
-// Habit Tracker 0.8.3 Alpha 2 — privacy and account security preview.
+// Habit Tracker 0.8.4 Alpha 1 — privacy and account security.
 htPrivacy83.init();
 htAccount83.init();
 apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}

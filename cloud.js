@@ -1,7 +1,7 @@
 /* v0.7.6 closed beta: optional, same-origin cloud accounts. */
 const cloudEnabled=location.protocol==='https:'&&(/^(?:[a-z0-9-]+\.)?habit-tracker-cloud\.pages\.dev$/i.test(location.hostname));
 const cloudMetaKey=profileStorageKey('habit-tracker-cloud-base-v1');
-const cloudDevicePrefs=['lastBackup','lastCelebratedDay','desktopLayout','appIcon'];
+const cloudDevicePrefs=['lastBackup','lastCelebratedDay','desktopLayout','appIcon','wall84','dim84'];
 const cloud={user:null,checked:false,busy:false,status:'',conflict:null,timer:null,paused:false,formMode:'login',abort:false};
 const ct=(en,uk)=>prefs.lang==='uk'?uk:en;
 function snapshotNow(){const p=htClone(prefs);for(const k of cloudDevicePrefs)delete p[k];return {version:1,data:htClone(state),preferences:p}}
@@ -30,10 +30,10 @@ async function cloudOpenAccount(user){
  if(!cloudProfileExists(user.id)){
   const k='habit-tracker-v1:'+user.id,p='habit-tracker-prefs:'+user.id,m='habit-tracker-cloud-base-v1:'+user.id;
   const empty={version:1,data:{habits:[],logs:{},counts:{}},preferences:snapshotNow().preferences};
-  let start=remote.snapshot;
+  empty.preferences.avatar84='';let start=remote.snapshot;
   if(start&&!validCloudSnapshot(start))throw Error('invalid_snapshot');
   if(!start){start=empty;if(!readFailed&&hasRecords()&&confirm(ct('Copy your local habits into this new cloud account? Your original local data will remain unchanged.','Скопіювати локальні звички до нового хмарного акаунта? Початкові локальні дані залишаться без змін.')))start=snapshotNow()}
-  try{localStorage.setItem(k,JSON.stringify(start.data));localStorage.setItem(p,JSON.stringify(cloudLocalPrefs(start.preferences)));localStorage.setItem(m,JSON.stringify({userId:user.id,revision:remote.revision,base:remote.snapshot||empty}));localStorage.setItem('habit-tracker-onboarding-v1:'+user.id,'done')}
+  try{localStorage.setItem(k,JSON.stringify(start.data));localStorage.setItem(p,JSON.stringify({...cloudLocalPrefs(start.preferences),wall84:'',dim84:70}));localStorage.setItem(m,JSON.stringify({userId:user.id,revision:remote.revision,base:remote.snapshot||empty}));localStorage.setItem('habit-tracker-onboarding-v1:'+user.id,'done')}
   catch(e){for(const name of [k,p,m,'habit-tracker-onboarding-v1:'+user.id])try{localStorage.removeItem(name)}catch{};throw Error('Storage full')}
  }
  cloudSwitch(user.id);
@@ -112,7 +112,7 @@ function cloudProfileCard(){
  const title=user?user.display_name:activeCloudProfile?ct('Sign in again','Увійти знову'):cloud.user?ct('Open your account','Відкрити акаунт'):cloudEnabled?ct('Sign in or create an account','Увійти або створити акаунт'):ct('Local profile','Локальний профіль');
  const sub=user?'@'+user.username+(cloudIsOwner()?' · '+ct('Owner','Власник'):''):activeCloudProfile?ct('Your account data stays on this device','Дані акаунта залишаються на пристрої'):cloudEnabled?ct('Sync your habits across devices','Синхронізуй звички між пристроями'):ct('Your habits stay on this device','Звички залишаються на пристрої');
  const initials=user?Array.from(user.display_name.trim()).slice(0,1).join('').toUpperCase():'';
- return `<div class="card ht-profile-card"><button class="ht-profile-main" data-settings-section="account"><span class="ht-profile-avatar">${initials?esc(initials):icon('profile')}</span><span class="ht-profile-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>${user?`<div class="ht-profile-status"><span class="ht-profile-dot"></span><span id="ht-cloud-status" role="status">${esc(cloud.status||ct('Account & Sync','Акаунт і синхронізація'))}</span></div>`:''}</div>`;
+ return `<div class="card ht-profile-card"><button class="ht-profile-main" data-settings-section="account"><span class="ht-profile-avatar">${prefs.avatar84?avatarMarkup84():initials?esc(initials):icon('profile')}</span><span class="ht-profile-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>${user?`<div class="ht-profile-status"><span class="ht-profile-dot"></span><span id="ht-cloud-status" role="status">${esc(cloud.status||ct('Account & Sync','Акаунт і синхронізація'))}</span></div>`:''}</div>`;
 }
 function cloudOwnerEntry(){return `<div class="card ht-owner-entry"><button class="settings-row" data-settings-section="owner"><span class="settings-icon" style="--section-color:#8058d5">${icon('shield')}</span><span class="settings-text"><b>${ct('Owner dashboard','Панель власника')}</b><small>${ct('Users, invitations and system controls','Користувачі, запрошення й система')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button></div>`}
 function ownerRender(){if(tab==='settings'&&settingsSection==='owner')render()}

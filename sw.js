@@ -1,5 +1,18 @@
-const CACHE='habit-tracker-v0.8.3-Alpha2-security-16b';
+const CACHE='habit-tracker-v0.8.4-a1-1612b';
 const assets=[
+  "./manifest-dusk.json",
+  "./install-dusk.html",
+  "./icon-dusk-192.png",
+  "./icon-dusk-512.png",
+  "./manifest-lagoon.json",
+  "./install-lagoon.html",
+  "./icon-lagoon-192.png",
+  "./icon-lagoon-512.png",
+  "./manifest-ember.json",
+  "./install-ember.html",
+  "./icon-ember-192.png",
+  "./icon-ember-512.png",
+
   "./",
   "./app.css",
   "./onboarding-background.svg",
