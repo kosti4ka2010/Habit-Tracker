@@ -97,11 +97,12 @@ function computeInsights(end,hs){
  const from=shift(end,-27),rows=hs.map(h=>({h,a:summary(from,28,[h]),b:summary(shift(from,-28),28,[h])})).filter(x=>x.a.total>=5).sort((x,y)=>y.a.p-x.a.p);
  const best=rows[0],rise=rows.filter(x=>x.b.total>=5&&x.a.p>x.b.p).sort((x,y)=>(y.a.p-y.b.p)-(x.a.p-x.b.p))[0];
  let notes=[];
- if(best)notes.push(`<b>${L('Найстабільніша звичка','Most consistent')} · ${esc(best.h.name)}</b>${hint(L('За останні 28 днів','Last 28 days')+' · '+best.a.n+' / '+best.a.total+' ('+best.a.p+'%)')}`);
- if(rise)notes.push(`<b>${L('Найбільший приріст','Most improved')} · ${esc(rise.h.name)}</b>${hint(rise.b.p+'% → '+rise.a.p+'% · '+L('два періоди по 28 днів','two 28-day periods'))}`);
+ const note=(symbol,title,name,detail)=>`<div class="note85"><span aria-hidden="true">${symbol}</span><div><small>${title}</small><b>${esc(name)}</b>${hint(detail)}</div></div>`
+ if(best)notes.push(note(sym(best.h),L('Найстабільніша звичка','Most consistent'),best.h.name,best.a.n+' / '+best.a.total+' · '+best.a.p+'% · '+L('за 28 днів','over 28 days')))
+ if(rise)notes.push(note(sym(rise.h),L('Найбільший приріст','Most improved'),rise.h.name,rise.b.p+'% → '+rise.a.p+'% · '+L('два періоди по 28 днів','two 28-day periods')))
  const w=summary(shift(end,-55),56,hs).days;
  const byday=Array.from({length:7},(_,i)=>w.filter((x,j)=>j%7===i&&x.total)).filter(a=>a.length>=5).map(a=>({k:a[0].k,p:Math.round(sum(a,x=>x.n)*100/sum(a,x=>x.total))})).sort((x,y)=>x.p-y.p);
- if(byday.length===7&&byday[0].p<byday[6].p)notes.push(`<b>${L('Найменше виконання','Lowest completion')} · ${fmt(parseDate(byday[0].k),{weekday:'long'})}</b>${hint(byday[0].p+'% · '+L('за 8 тижнів','over 8 weeks'))}`);
+ if(byday.length===7&&byday[0].p<byday[6].p)notes.push(note(icon('stats'),L('Найнижче виконання','Lowest completion'),fmt(parseDate(byday[0].k),{weekday:'long'}),byday[0].p+'% · '+L('за 8 тижнів','over 8 weeks')))
  return notes.join('')||hint(L('Потрібно щонайменше 5 оцінених цілей однієї звички за 28 днів.','At least 5 assessed goals for one habit over 28 days are needed.'))
 }
 function stats(){
@@ -111,15 +112,23 @@ function stats(){
  const group=hs.length?hs:state.habits;
  const a=summary(start,7,group),b=summary(shift(start,-7),len,group),d=a.days[pick<0||pick>=len?len-1:pick];
  const date=x=>fmt(x,{day:'numeric',month:'short'}),pct=v=>v===null?'—':v+'%';
- return `<section class="eight card e-report">${row('<h2>'+L('Огляд тижня','Weekly review')+'</h2>',`<button class="e-btn" type="button" data-eight="review" aria-label="${L('Закрити огляд','Close review')}">×</button>`)}
- <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${L('Попередній тиждень','Previous week')}">‹</button><b>${date(start)} – ${date(end)}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>›</button></div>
- ${week<0?button('nowWeek',L('До поточного тижня','Back to this week'),'','e-wide'):''}
- <div class="e-metrics">${[[pct(a.p),L('Виконання','Completion')],[a.n+'/'+a.total,L('Цілі','Goals')],[a.perfect,L('Ідеальні дні','Perfect days')]].map(([v,t])=>`<div><b>${v}</b><small>${t}</small></div>`).join('')}</div>
- ${hint(L('За ті самі дні минулого тижня','Same days last week')+' · '+pct(b.p))}
- <div class="e-bars">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?"disabled":""} class="${x===d?'e-active':''}"><small>${x.total?x.p+'%':'—'}</small><i style="height:${Math.max(3,x.p)}px"></i>${fmt(parseDate(x.k),{weekday:'short'})}</button>`).join('')}</div>
- ${row('<b>'+date(parseDate(d.k))+'</b>',d.total?button('date',d.n+' / '+d.total+'　↗',d.k):'—')}
+ const delta=a.p===null||b.p===null?null:a.p-b.p
+ const past=week===0?shift(now,-1):end
+ const label=group.length===1?esc(group[0].name):t('Усі звички')
+ return `<section class="eight e-report report85">
+ <div class="title85"><div><h2>${L('Огляд тижня','Weekly review')}</h2><small>${label}</small></div>
+ <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${L('Попередній тиждень','Previous week')}">‹</button><b>${date(start)} – ${date(end)} · ${end.getFullYear()}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>›</button></div>
+ <div>${week<0?button('nowWeek',L('Цей тиждень','This week')):''}<button class="e-btn" type="button" data-eight="review" aria-label="${L('Закрити огляд','Close review')}">×</button></div></div>
+ <div class="body85"><div class="sheet85">
+ <div class="score85"><div class="wheel85" style="--value:${a.p||0}%"><b>${pct(a.p)}</b></div>
+ <div><strong>${a.n} / ${a.total}</strong><small>${L('Виконано цілей','Goals completed')}</small></div>
+ <div><strong>${a.perfect}</strong><small>${L('Ідеальні дні','Perfect days')}</small></div></div>
+ <div class="compare85">${L('Ті самі дні минулого тижня','Same days last week')} · ${pct(b.p)} ${delta===null?'':`<b>${delta>0?'+':''}${delta} ${L('в. п.','pp')}</b>`}</div>
+ <div class="plot85">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" title="${date(parseDate(x.k))} · ${x.n}/${x.total}"><b>${x.total?x.p+'%':'—'}</b><i><u style="height:${x.p}%"></u></i><small>${fmt(parseDate(x.k),{weekday:'short'})}</small><strong>${parseDate(x.k).getDate()}</strong></button>`).join('')}</div>
+ <div class="chosen85"><b>${fmt(parseDate(d.k),{weekday:'long',day:'numeric',month:'long'})}</b>${d.total?button('date',d.n+' / '+d.total+'　↗',d.k):L('Без цілей','No goals')}</div>
+ <details><summary>${L('Як рахуємо','How it works')}</summary>
  ${hint(L('Враховано план на сьогодні. Паузи, пропуски з причиною та відкриті гнучкі цілі не враховано. Ідеальні дні рахуються після завершення дня.','Includes today’s plan. Excused skips, pauses and pending flexible goals are excluded. Perfect days count after the day ends.'))}
- <h2>${L('Висновки','Insights')}</h2>${insights(week===0?shift(now,-1):end,group)}</section>`
+ </details></div><aside class="sheet85"><h2>${L('Висновки','Insights')}</h2><small>${L('За завершені дні до','Through')} ${date(past)}</small>${insights(past,group)}</aside></div></section>`
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-eight]');if(!b)return;
@@ -128,7 +137,7 @@ document.addEventListener('click',e=>{
  case 'review':report=!report;render();break;
  case 'nowWeek':week=0;pick=-1;render();break;
  case 'prev':case 'nextWeek':week=Math.min(0,week+(b.dataset.eight==='prev'?-1:1));pick=-1;render();break;
- case 'bar':if(week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{document.querySelector('#view')?.classList?.remove('review-reveal');const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report'))review.outerHTML=stats();else render()}break;
+ case 'bar':if(week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{document.querySelector('#view')?.classList?.remove('review-reveal');const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report')){const expanded=review.querySelector('details')?.open;review.outerHTML=stats();const next=document.querySelector('.report85');if(expanded)next.querySelector('details').open=true;if(e.detail===0)next.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}else render()}break;
  case 'date':tab='today';selected=parseDate(x);render();$('main').scrollTop=0;break
  }
 });
@@ -405,7 +414,72 @@ const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())
  return {init};
 })();
 
-// Habit Tracker 0.8.4 Alpha 2 — privacy and account security.
+const studio=(()=>{
+const root=document.documentElement
+let profile85=null;let folds=new Map(),mode='list',query='',drag=null,hidden=false
+const uk=(a,b)=>prefs.lang==='uk'?a:b
+const svg=(p)=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+p+'"/></svg>'
+const button=(id,label,path,active=false)=>`<button type="button" data-s85="${id}" title="${label}" aria-label="${label}" class="${active?'picked':''}">${svg(path)}</button>`
+function enhance(){
+ if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
+ const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
+ if(!foot)return
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.5 · '+'Alpha 1'+'</span>'
+ if(tab!=='today'||!desktopActive()){query='';drag=null;return}
+ const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
+ if(!list||!side)return
+ root.dataset.studio=mode
+ const h=list.querySelector('h2')
+ h.classList.add('toolbar85')
+ h.insertAdjacentHTML('beforeend','<div class="tools85">'+button('search',uk('Пошук  /','Find  /'),'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')+button('list',uk('Список','List'),'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',mode==='list')+button('board',uk('Колонки','Columns'),'M3 4h18v16H3zM9 4v16M15 4v16',mode==='board')+button('panel',uk('Огляд дня','Overview'),'M3 4h18v16H3zM11 4v16',!hidden)+'</div>')
+ h.insertAdjacentHTML('afterend','<input id="find85" hidden type="search" placeholder="'+uk('Знайти звичку…','Find a habit…')+'">')
+ if(!list.querySelector('.day-block'))h.querySelector('[data-s85=board]').disabled=true
+ let box=document.createElement('div');box.className='columns85'
+ for(let el of [...list.querySelectorAll(':scope > details.day-block')])box.append(el)
+ if(box.children.length)list.append(box)
+ for(let el of box.children){
+ const id=dateKey(selected)+el.querySelector('strong').textContent
+ if(folds.has(id))el.open=folds.get(id)
+ el.querySelector('summary').addEventListener('click',()=>folds.set(id,!el.open))
+ }
+ for(let card of list.querySelectorAll('[data-habit-card]'))card.draggable=true
+ let days=Array.from({length:7},(_,i)=>shift(selected,i-6)),stats=days.map(d=>{let k=dateKey(d);return dailyDisplay(k,eligible(k))}),sum=stats.reduce((s,a)=>s+a.total,0),n=stats.reduce((s,a)=>s+a.n,0)
+ if(dateKey(selected)<=today())side.insertAdjacentHTML('beforeend',`<section class="card trend85"><div><b>${uk('Останні 7 днів','Last 7 days')}</b><strong>${sum?Math.round(n*100/sum)+'%':'—'}</strong></div><div class="bars85">${stats.map(({p,n,total},i)=>`<button data-date="${dateKey(days[i])}" title="${n} / ${total}"><small>${total?p+'%':'—'}</small><i><u style="height:${p}%"></u></i><small>${fmt(days[i],{weekday:'short'})}</small></button>`).join('')}</div></section>`)
+ side.insertAdjacentHTML('beforeend','<div class="keys85"><kbd>N</kbd> '+uk('Додати','Add')+'　 <kbd>/</kbd> '+uk('Знайти','Find')+'　 <kbd>1–4</kbd> '+uk('Розділи','Tabs')+'</div>')
+ let input=document.getElementById('find85');input.value=query;input.hidden=!query;input.oninput=()=>{query=input.value;filter()};filter()
+}
+function filter(){
+ let list=document.querySelector('.today-habits');if(!list)return
+ let visible=0
+ for(let card of list.querySelectorAll('[data-habit-card]')){let ok=!query||card.textContent.toLowerCase().includes(query.trim().toLowerCase());card.classList.toggle('omit85',!ok);if(ok)visible++}
+ for(let el of list.querySelectorAll('.day-block')){el.classList.toggle('omit85',!!query&&!el.querySelector('[data-habit-card]:not(.omit85)'));if(query)el.open=true}
+ list.querySelector('.none85')?.remove();if(!visible&&query)list.insertAdjacentHTML('beforeend','<p class="none85">'+uk('Збігів немає','No matches')+'</p>')
+}
+function act(a){
+ if(a==='slim')root.classList.toggle('slim85')
+ else if(a==='search'){let el=document.getElementById('find85');if(el){el.hidden=false;el.focus();el.select()}}
+ else{if(a==='panel')hidden=!hidden;else{mode=a;hidden=a==='board'&&innerWidth<1700}root.classList.toggle('solo85',hidden);render()}
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-s85]');if(b)act(b.dataset.s85);if(e.target.closest('[data-tab]'))query=''})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='find85'&&e.key==='Escape'){query='';e.target.value='';e.target.hidden=true;filter();return}
+ if(!desktopActive()||e.metaKey||e.ctrlKey||e.altKey||e.repeat||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]'))return
+ if(e.key==='/'&&tab==='today'){e.preventDefault();act('search')}
+ if(e.code==='KeyN'&&tab==='today')document.getElementById('add').click()
+ if(/^[1-4]$/.test(e.key))document.querySelectorAll('.nav [data-tab]')[+e.key-1].click()
+})
+document.addEventListener('dragstart',e=>{let c=e.target.closest('[data-habit-card]');if(!desktopActive()||!c||query||dateKey(selected)!==today())return;drag=c;e.dataTransfer.setData('text/plain',c.querySelector('.name b')?.textContent||'')})
+function clear(){document.querySelector('.drop85')?.classList.remove('drop85')}
+document.addEventListener('dragover',e=>{if(!drag)return;let c=e.target.closest('[data-habit-card]');clear();if(c&&c!==drag){e.preventDefault();c.classList.add('drop85')}})
+document.addEventListener('dragend',()=>{drag=null;clear()})
+document.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();clear();let c=e.target.closest('[data-habit-card]'),src=drag;drag=null;if(!c||c===src)return
+ let [a,b]=[src,c].map(el=>state.habits.find(h=>h.id===el.dataset.habitCard));if(!a||!b||readFailed||tab!=='today'||!src.isConnected||!desktopActive()||dateKey(selected)!==today())return
+ if(prefs.dayGroups)for(let k of ['at8','part8'])[a[k],b[k]]=[b[k],a[k]]
+ let i=state.habits.indexOf(a),j=state.habits.indexOf(b);[state.habits[i],state.habits[j]]=[b,a];save();render()})
+return {enhance}
+})();
+;
+
 htPrivacy83.init();
 htAccount83.init();
 apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
