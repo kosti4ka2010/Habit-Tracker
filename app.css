@@ -911,3 +911,20 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  .eight.report85 .score85 strong{font-size:17px}
  .eight.report85 .wheel85{width:64px;flex:none}
 }
+
+.menu85{display:grid;gap:14px;margin:14px 0}
+.menu85 .settings-group.card{margin:0;min-width:0;padding:14px 16px 3px}
+.menu85 .settings-group h2{margin:0 0 4px;font-size:13px;letter-spacing:.02em;color:var(--muted);font-weight:600}
+.menu85 .settings-icon{background:linear-gradient(150deg,#ffffff29,transparent 68%),var(--section-color);border-radius:11px}
+.menu85 .settings-icon svg{width:21px;height:21px;stroke-width:1.8}
+.menu85 .settings-row{gap:13px;padding-block:11px}
+.menu85 .settings-row:focus-visible{outline-offset:-2px}
+.menu85 .settings-text{min-width:0}
+.control85{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.control85 select{width:auto;min-width:128px;max-width:100%}
+.bars85 button[aria-pressed=true] small:last-child{font-weight:750;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+@media(min-width:1100px) and (hover:hover) and (pointer:fine){
+ :root[data-desktop-layout=auto] .menu85{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-desktop-layout=auto] .menu85 section:last-child:nth-child(odd){grid-column:1/-1}
+ .menu85 .settings-row:hover .settings-text b{color:var(--accent)}
+}

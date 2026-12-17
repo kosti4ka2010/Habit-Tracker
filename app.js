@@ -321,7 +321,7 @@ bio.textContent=c.bio?T('Disable','Вимкнути'):T('Enable','Увімкну
  }
  function init(){
   const css=document.createElement('style');css.textContent=`html[data-ht83-mask] body>:not(#ht83-lock):not(script):not(style),html[data-ht83-mask] dialog:not(#ht83-lock)::backdrop{visibility:hidden!important}html[data-ht83-mask] body{background:#121214!important}#ht83-lock{border:0;background:#121214;color:#fff;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}#ht83-lock::backdrop{background:#121214}#ht83-lock .ht83-lockcard{max-width:390px;margin:12vh auto 0;display:grid;gap:14px;text-align:center}#ht83-lock h1,#ht83-lock h2{margin:0}#ht83-lock form,#ht83-settings form{display:grid;gap:12px}#ht83-lock input{width:100%;box-sizing:border-box;text-align:center;font-size:22px;background:#29292e;color:#fff;border:1px solid #777;border-radius:14px;padding:12px}#ht83-lock button{padding:12px;border-radius:14px}#ht83-lock .primary{background:#fff;color:#151515}#ht83-lock .settings-action{background:#29292e;color:#fff}#ht83-lock small{color:#b8b8bd}#ht83-lock .ht83-icon svg{width:52px;height:52px}#ht83-settings{width:min(92vw,520px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-settings header{display:flex;align-items:center;justify-content:space-between;gap:8px}#ht83-settings h2{margin:0}#ht83-settings section{display:grid;gap:12px;padding:14px 0;border-top:1px solid #8884}#ht83-settings label{display:grid;gap:6px}#ht83-settings .ht83-check{display:flex;align-items:center;gap:8px}#ht83-settings code{display:block;padding:14px;overflow-wrap:anywhere;font-size:17px;user-select:all}#ht83-settings button{min-height:42px}#ht83-settings input:not([type=checkbox]),#ht83-settings select{width:100%;box-sizing:border-box}`;document.head.append(css);
-  const old=settingsView;settingsView=function(){let h=old();if(!settingsSection){const card=`<div class="settings-group card"><button class="settings-row" data-ht83-open><span class="settings-icon" style="--section-color:#397b9b">${icon('shield')}</span><span class="settings-text"><b>${T('App lock','Блокування застосунку')}</b><small>${T('PIN · Face ID · Touch ID','PIN · Face ID · Touch ID')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button></div>`;h=h.replace('<div class="settings-brand card">',card+'<div class="settings-brand card">')}return h};
+  lockRow85=()=>`<button class="settings-row" data-ht83-open><span class="settings-icon" style="--section-color:#397b9b">${icon('lock85')}</span><span class="settings-text"><b>${T('App lock','Блокування застосунку')}</b><small>${T('PIN · Face ID · Touch ID','PIN · Face ID · Touch ID')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`;
   document.addEventListener('click',e=>{if(e.target.closest('[data-ht83-open]')){e.preventDefault();e.stopPropagation();open()}},true);
   for(const ev of ['pointerdown','keydown','touchstart'])document.addEventListener(ev,activity,{passive:true});
   document.addEventListener('visibilitychange',()=>{if(!cfg)return;if(document.hidden){hiddenAt=Date.now();if(cfg.cover)mask(true);if(cfg.minutes===0)lock()}else{if(!locked&&cfg.minutes>=0&&hiddenAt&&Date.now()-hiddenAt>=cfg.minutes*60000)lock();if(!locked){mask(false);last=Date.now();schedule()}hiddenAt=0}});
@@ -400,7 +400,7 @@ const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())
  }
  async function monitor(){const u=account();if(!u){cache=null;last=0;alerted.clear();return}if(pending||document.hidden||masked())return;if(cache?.account!==u.id){cache=null;last=0;alerted.clear()}if(Date.now()-last<40000)return;pending=true;try{if(!await refresh(u.id))return;cache.account=u.id;const alert=cache.history.find(x=>x.alert&&!alerted.has(x.key));if(alert&&!document.querySelector('dialog[open]')&&!masked()&&!document.hidden){alerted.add(alert.key);open('alert',alert)}}catch{}finally{pending=false}}
  function init(){const style=document.createElement('style');style.textContent=`#ht83-account{width:min(92vw,540px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-account header{display:flex;justify-content:space-between;align-items:center;gap:10px}#ht83-account h2,#ht83-account h3{margin:0}#ht83-account section,#ht83-account form,#ht83-account .ht83-section{display:grid;gap:12px}#ht83-account .ht83-section{border-top:1px solid #8884;padding-top:14px}#ht83-account label{display:grid;gap:6px}#ht83-account input:not([type=checkbox]){width:100%;box-sizing:border-box}#ht83-account .ht83-loc{display:flex;align-items:center;gap:10px}#ht83-account .ht83-device{display:grid;gap:5px;padding:12px;border:1px solid #8884;border-radius:14px}#ht83-account .ht83-actions{display:grid;gap:8px}#ht83-account .ht83-codes{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;background:var(--card);border-radius:12px}#ht83-account button{min-height:42px}`;document.head.append(style);
-  const old=settingsView;settingsView=function(){let h=old();if(!settingsSection&&cloudEnabled){const u=account();const card=`<div class="settings-group card"><button class="settings-row" data-ht83-account="${u?'overview':'recovery'}"><span class="settings-icon" style="--section-color:#5073bc">${icon('shield')}</span><span class="settings-text"><b>${u?tr('Account security','Безпека акаунта'):tr('Emergency account recovery','Відновлення акаунта')}</b><small>${u?tr('Devices · recovery kit','Пристрої · резервні коди'):tr('Use a saved kit code','Використай збережений код')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button></div>`;h=h.replace('<div class="settings-brand card">',card+'<div class="settings-brand card">')}return h};
+  securityRow85=()=>{if(!cloudEnabled)return '';const u=account();return `<button class="settings-row" data-ht83-account="${u?'overview':'recovery'}"><span class="settings-icon" style="--section-color:#5073bc">${icon('shield')}</span><span class="settings-text"><b>${u?tr('Account security','Безпека акаунта'):tr('Emergency account recovery','Відновлення акаунта')}</b><small>${u?tr('Devices · recovery kit','Пристрої · резервні коди'):tr('Use a saved kit code','Використай збережений код')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`};
   const previousAccount=cloudAccountView;cloudAccountView=function(){const h=previousAccount();return cloudEnabled?h+`<div class="card">${btnAccount(account()?'overview':'recovery',account()?tr('Account security','Безпека акаунта'):tr('Recover with emergency kit','Відновити через резервний комплект'))}</div>`:h};
   const btnAccount=(mode,text)=>`<button type="button" data-ht83-account="${mode}" class="settings-action">${text}</button>`;
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ht83-account]');if(b){e.preventDefault();e.stopPropagation();open(b.dataset.ht83Account)}},true);
@@ -424,7 +424,7 @@ function enhance(){
  if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.5 · '+'Alpha 1'+'</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.5 · '+'Alpha 2'+'</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -443,9 +443,10 @@ function enhance(){
  el.querySelector('summary').addEventListener('click',()=>folds.set(id,!el.open))
  }
  for(let card of list.querySelectorAll('[data-habit-card]'))card.draggable=true
- let days=Array.from({length:7},(_,i)=>shift(selected,i-6)),stats=days.map(d=>{let k=dateKey(d);return dailyDisplay(k,eligible(k))}),sum=stats.reduce((s,a)=>s+a.total,0),n=stats.reduce((s,a)=>s+a.n,0)
- if(dateKey(selected)<=today())side.insertAdjacentHTML('beforeend',`<section class="card trend85"><div><b>${uk('Останні 7 днів','Last 7 days')}</b><strong>${sum?Math.round(n*100/sum)+'%':'—'}</strong></div><div class="bars85">${stats.map(({p,n,total},i)=>`<button data-date="${dateKey(days[i])}" title="${n} / ${total}"><small>${total?p+'%':'—'}</small><i><u style="height:${p}%"></u></i><small>${fmt(days[i],{weekday:'short'})}</small></button>`).join('')}</div></section>`)
- side.insertAdjacentHTML('beforeend','<div class="keys85"><kbd>N</kbd> '+uk('Додати','Add')+'　 <kbd>/</kbd> '+uk('Знайти','Find')+'　 <kbd>1–4</kbd> '+uk('Розділи','Tabs')+'</div>')
+ const anchor=parseDate(today());
+ let days=Array.from({length:7},(_,i)=>shift(anchor,i-6)),stats=days.map(d=>{let k=dateKey(d);return dailyDisplay(k,eligible(k))}),sum=stats.reduce((s,a)=>s+a.total,0),n=stats.reduce((s,a)=>s+a.n,0)
+ side.insertAdjacentHTML('beforeend',`<section class="card trend85"><div><b>${uk('Останні 7 днів','Last 7 days')}</b><strong>${sum?Math.round(n*100/sum)+'%':'—'}</strong></div><div class="bars85">${stats.map(({p,n,total},i)=>`<button data-date="${dateKey(days[i])}" aria-pressed="${dateKey(days[i])===dateKey(selected)}" title="${fmt(days[i],{day:'numeric',month:'long'})} · ${n} / ${total}"><small>${total?p+'%':'—'}</small><i><u style="height:${p}%"></u></i><small>${fmt(days[i],{weekday:'short'})}</small></button>`).join('')}</div></section>`)
+ if(device85.keys==='on')side.insertAdjacentHTML('beforeend','<div class="keys85"><kbd>N</kbd> '+uk('Додати','Add')+'　 <kbd>/</kbd> '+uk('Знайти','Find')+'　 <kbd>1–4</kbd> '+uk('Розділи','Tabs')+'</div>')
  let input=document.getElementById('find85');input.value=query;input.hidden=!query;input.oninput=()=>{query=input.value;filter()};filter()
 }
 function filter(){
@@ -463,7 +464,7 @@ function act(a){
 document.addEventListener('click',e=>{let b=e.target.closest('[data-s85]');if(b)act(b.dataset.s85);if(e.target.closest('[data-tab]'))query=''})
 document.addEventListener('keydown',e=>{
  if(e.target.id==='find85'&&e.key==='Escape'){query='';e.target.value='';e.target.hidden=true;filter();return}
- if(!desktopActive()||e.metaKey||e.ctrlKey||e.altKey||e.repeat||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]'))return
+ if(device85.keys!=='on'||!desktopActive()||e.metaKey||e.ctrlKey||e.altKey||e.repeat||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]'))return
  if(e.key==='/'&&tab==='today'){e.preventDefault();act('search')}
  if(e.code==='KeyN'&&tab==='today')document.getElementById('add').click()
  if(/^[1-4]$/.test(e.key))document.querySelectorAll('.nav [data-tab]')[+e.key-1].click()
@@ -480,6 +481,7 @@ return {enhance}
 })();
 ;
 
+calendarMode=device85.calendar;
 htPrivacy83.init();
 htAccount83.init();
 apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
