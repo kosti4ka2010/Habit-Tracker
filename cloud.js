@@ -114,7 +114,7 @@ function cloudProfileCard(){
  const initials=user?Array.from(user.display_name.trim()).slice(0,1).join('').toUpperCase():'';
  return `<div class="card ht-profile-card"><button class="ht-profile-main" data-settings-section="account"><span class="ht-profile-avatar">${prefs.avatar84?avatarMarkup84():initials?esc(initials):icon('profile')}</span><span class="ht-profile-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>${user?`<div class="ht-profile-status"><span class="ht-profile-dot"></span><span id="ht-cloud-status" role="status">${esc(cloud.status||ct('Account & Sync','Акаунт і синхронізація'))}</span></div>`:''}</div>`;
 }
-function cloudOwnerEntry(){return `<div class="card ht-owner-entry"><button class="settings-row" data-settings-section="owner"><span class="settings-icon" style="--section-color:#8058d5">${icon('shield')}</span><span class="settings-text"><b>${ct('Owner dashboard','Панель власника')}</b><small>${ct('Users, invitations and system controls','Користувачі, запрошення й система')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button></div>`}
+function cloudOwnerEntry(){return `<button class="settings-row" data-settings-section="owner"><span class="settings-icon" style="--section-color:#8058d5">${icon('owner85')}</span><span class="settings-text"><b>${ct('Owner dashboard','Панель власника')}</b><small>${ct('Users, invitations and system controls','Користувачі, запрошення й система')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`}
 function ownerRender(){if(tab==='settings'&&settingsSection==='owner')render()}
 async function cloudOwnerLoad(offset=0){
  if(!cloudIsOwner()||ownerPanel.busy)return;
