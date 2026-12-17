@@ -36,7 +36,7 @@ function luminance(hex){const v=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/
 function contrastInk(c){return luminance(c)>.179?'#000000':'#ffffff'}
 function mixHex(a,b,k){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('')}
 function readableAccent(c,dark){const bg=dark?'#393939':'#ffffff',base=luminance(bg);let result=c;for(let i=0;i<=20;i++){result=mixHex(c,dark?'#ffffff':'#000000',i/20);const l=luminance(result);if((Math.max(l,base)+.05)/(Math.min(l,base)+.05)>=4.5)return result}return dark?'#ffffff':'#000000'}
-function presetAccent(id,dark){if(id==='white')return dark?'#ffffff':'#45454c';return (prefs.paletteStyle==='vivid'?vividColors[id]:prefs.paletteStyle==='pastel'?pastelColors[id]:null)||palette[id][dark?2:1]}
+function presetAccent(id,dark){const set=sets84.find(x=>x[0]===prefs.paletteStyle);if(set&&id!=='white'){const i=['red','orange','yellow','green','cyan','blue','purple'].indexOf(id);if(i>=0)return dark?set[3][i]:mixHex(set[3][i],'#111827',.38)}if(id==='white')return dark?'#ffffff':'#45454c';return (prefs.paletteStyle==='vivid'?vividColors[id]:prefs.paletteStyle==='pastel'?pastelColors[id]:null)||palette[id][dark?2:1]}
 function rainbowAccent(dark=true){return `conic-gradient(${['red','orange','yellow','green','cyan','blue','purple','red'].map(k=>presetAccent(k,dark)).join(',')})`}
 function applyThemePack(dark){const root=document.documentElement;root.dataset.themePack=prefs.themePack;root.dataset.paletteStyle=prefs.paletteStyle;for(const k of ['red','yellow','green','cyan','blue','purple'])root.style.setProperty('--multi-'+k,presetAccent(k,dark));applyTabAccent(dark)}
 function applyTabAccent(dark=document.documentElement.dataset.resolvedTheme==='dark'){const r=document.documentElement,active=r.dataset.activeTab||'today';const c=prefs.accent==='custom'?prefs.customAccent:prefs.accent==='multi'?(active==='stats'?(dark?'#e6e6ea':'#45454c'):presetAccent(active==='habits'?'green':active==='settings'?'cyan':'blue',dark)):presetAccent(prefs.accent,dark);r.style.setProperty('--accent',c);r.style.setProperty('--accent-ink',contrastInk(c));r.style.setProperty('--accent-readable',readableAccent(c,dark));r.style.setProperty('--accent-selected',c);for(const k of ['blue','green','cyan'])r.style.setProperty('--multi-readable-'+k,readableAccent(presetAccent(k,dark),dark))}
@@ -48,8 +48,122 @@ function appearancePreviewButton(label){return `<button class="card appearance-p
 function appearanceHome(){const p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0],pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0],dark=document.documentElement.dataset.resolvedTheme==='dark',swatch=prefs.accent==='multi'?rainbowAccent():prefs.accent==='custom'?prefs.customAccent:presetAccent(prefs.accent,true);return `<h2 class="appearance-heading">${t('Дизайн')}</h2><div class="settings-group card">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}${appearanceRow('appearance-background','wallpaper','Фон застосунку','20 вбудованих фонів',`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}${appearanceRow('appearance-accent','palette','Акцентний колір','Палітри та власний колір',`<span class="appearance-accent-chip" style="background:${swatch}"></span>`,'#d55391')}</div><h2 class="appearance-heading">${t('Оформлення екрана')}</h2><div class="card pref-group">${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}</div><h2 class="appearance-heading">${t('Стиль інтерфейсу')}</h2><div class="card pref-group">${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}</div><h2 class="appearance-heading">${t('Іконка застосунку')}</h2><div class="settings-group card">${appearanceRow('','appshape','Іконка застосунку','Іконка домашнього екрана',t(iconTitle(prefs.appIcon)),'#707782','data-app-icons="1"')}</div>${appearancePreviewButton('Перегляд поточного оформлення')}<p class="hint">${t('Теми, фони та акценти можна комбінувати.')}</p><h2 class="appearance-heading">${t('Скидання')}</h2><div class="settings-group card"><button class="settings-row appearance-reset danger" data-reset-appearance="1"><span class="settings-text"><b>${t('Скинути оформлення')}</b></span>${icon('chevron')}</button></div><p class="hint">${t('Звички та історія не змінюються.')}</p>`}
 function themePackPage(){const p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0];return `<p class="hint">${t('Вибери пакет оформлення')} ${t('Вибір теми не змінює форму елементів.')}</p><div class="theme-pack-grid">${themePacks.map(x=>`<button class="theme-pack-choice" data-theme-pack="${x.id}" aria-pressed="${prefs.themePack===x.id}">${previewMarkup(x,p,prefs.themePack===x.id)}<b>${t(x.label)}</b><small>${t(x.desc)}</small></button>`).join('')}</div>${appearancePreviewButton('Перегляд вибраної теми')}`}
 function backgroundPage(){const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0];return `<div class="card bg-library"><div class="bg-grid appearance-background-grid">${backgroundPresets.map(p=>`<button class="bg-option" data-background-pick="${p.id}" aria-pressed="${prefs.background===p.id}">${previewMarkup(pack,p,prefs.background===p.id)}<small>${t(p.label)}</small></button>`).join('')}</div></div><p class="hint">${t('Фон не змінює акцентний колір. Святкова тема має пріоритет.')}</p>${appearancePreviewButton('Перегляд фону')}`}
-function accentPage(){const ids=['white','red','orange','yellow','green','cyan','blue','purple','multi'];return `<h2 class="appearance-heading">${t('Палітра кольорів')}</h2><div class="card pref-group">${appearanceSegments('palette-style',[['classic','Класична палітра'],['vivid','Яскрава палітра'],['pastel','Пастельна палітра']])}</div><div class="card palette accent-grid">${ids.map(id=>`<button class="swatch" data-accent="${id}" aria-pressed="${prefs.accent===id}"><i style="background:${id==='multi'?rainbowAccent():presetAccent(id,true)};color:${id==='multi'?'#111':contrastInk(presetAccent(id,true))}">${prefs.accent===id?'✓':''}</i>${t(id==='multi'?'Багатоколірний':palette[id][0])}</button>`).join('')}</div><p class="hint">${t('Палітра змінює стандартні акценти, але не власний HEX.')}</p><h2 class="appearance-heading">${t('Власний колір')}</h2><div class="card pref-group"><p class="hint">${t('Обери будь-який відтінок або введи HEX.')}</p><div class="custom-accent-row"><input id="customAccentPicker" type="color" value="${prefs.customAccent}" aria-label="${t('Вибір кольору')}"><input id="customAccentHex" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7" value="${prefs.customAccent.toUpperCase()}" aria-label="HEX"></div><button class="custom-accent-preview" type="button" id="customAccentPreview" tabindex="-1" style="background:${prefs.customAccent};color:${contrastInk(prefs.customAccent)}">${t('Перегляд')} ✓</button><button class="primary settings-action" data-custom-accent-apply="1">${t('Використати власний колір')}${prefs.accent==='custom'?' ✓':''}</button></div>${appearancePreviewButton('Перегляд акценту')}`}
+function accentPage(){const ids=['white','red','orange','yellow','green','cyan','blue','purple','multi'];return `<h2 class="appearance-heading">${t('Палітра кольорів')}</h2><div class="card pref-group">${appearanceSegments('palette-style',[['classic','Класична палітра'],['vivid','Яскрава палітра'],['pastel','Пастельна палітра'],['coast','Узбережжя'],['orchid','Орхідея'],['harvest','Осінь']])}</div><div class="card palette accent-grid">${ids.map(id=>`<button class="swatch" data-accent="${id}" aria-pressed="${prefs.accent===id}"><i style="background:${id==='multi'?rainbowAccent():presetAccent(id,true)};color:${id==='multi'?'#111':contrastInk(presetAccent(id,true))}">${prefs.accent===id?'✓':''}</i>${t(id==='multi'?'Багатоколірний':palette[id][0])}</button>`).join('')}</div><p class="hint">${t('Палітра змінює стандартні акценти, але не власний HEX.')}</p><h2 class="appearance-heading">${t('Власний колір')}</h2><div class="card pref-group"><p class="hint">${t('Обери будь-який відтінок або введи HEX.')}</p><div class="custom-accent-row"><input id="customAccentPicker" type="color" value="${prefs.customAccent}" aria-label="${t('Вибір кольору')}"><input id="customAccentHex" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7" value="${prefs.customAccent.toUpperCase()}" aria-label="HEX"></div><button class="custom-accent-preview" type="button" id="customAccentPreview" tabindex="-1" style="background:${prefs.customAccent};color:${contrastInk(prefs.customAccent)}">${t('Перегляд')} ✓</button><button class="primary settings-action" data-custom-accent-apply="1">${t('Використати власний колір')}${prefs.accent==='custom'?' ✓':''}</button></div>${appearancePreviewButton('Перегляд акценту')}`}
 function updateCustomPreview(c){const el=$('#customAccentPreview');if(el){el.style.background=c;el.style.color=contrastInk(c)}}
-function resetAppearance(){if(!confirm(t('Скинути лише оформлення до стандартних параметрів? Звички, історія та інші налаштування залишаться.')))return;const defaults=defaultPrefs();for(const k of ['theme','visualStyle','themePack','interfaceStyle','background','accent','paletteStyle','customAccent','holiday','winterBackground','snow','winterDecor'])prefs[k]=defaults[k];savePrefs()}
+function resetAppearance(){if(!confirm(t('Скинути лише оформлення до стандартних параметрів? Звички, історія та інші налаштування залишаться.')))return;const defaults=defaultPrefs();for(const k of ['wall84','dim84','card84','density','theme','visualStyle','themePack','interfaceStyle','background','accent','paletteStyle','customAccent','holiday','winterBackground','snow','winterDecor'])prefs[k]=defaults[k];savePrefs()}
 
 
+
+// Personalization • v0.8.4
+Object.assign(dict,{'Персоналізація':'Personalization','Стиль, екран і різдвяна тема':'Style, screen and Christmas theme','Узбережжя':'Coast','Орхідея':'Orchid','Осінь':'Autumn','Дата вгорі':'Date in header','Фото біля назви':'Photo beside title'})
+const personalRow84=['personal84','Персоналізація','Стиль, екран і різдвяна тема','palette','#7954dd']
+const sets84=[
+ ['coast','Coast','Узбережжя',['#ff726e','#ffad5b','#ffe287','#42db9c','#36d5ce','#419dff','#8682ff']],
+ ['orchid','Orchid','Орхідея',['#fa5787','#ff97a4','#ffd8a3','#84dabc','#90c7ff','#9b91ff','#de85ff']],
+ ['harvest','Autumn','Осінь',['#e95853','#ff914d','#f5be54','#b2c679','#74bdb0','#789cce','#c387aa']]
+]
+function avatarMarkup84(){return '<img class="photo84" alt="" src="'+prefs.avatar84+'">'}
+function paint84(){
+ const r=document.documentElement,b=document.body,h=document.querySelector('main>.header h1')
+ r.dataset.card84=prefs.card84
+ r.toggleAttribute('data-nodate84',!prefs.date84)
+ const wall=prefs.wall84&&!prefs.holiday?prefs.wall84:''
+ if(b._wall84!==wall){b._wall84=wall;b.style.setProperty('--photo84',wall?'url("'+wall+'")':'none')}
+ b.classList.toggle('wall84',!!wall);b.style.setProperty('--dim84',prefs.dim84+'%')
+ if(h){const old=h.querySelector('.photo84'),src=tab==='today'&&prefs.portrait84&&prefs.avatar84
+ if(!src)old?.remove();else if(!old)h.insertAdjacentHTML('afterbegin',avatarMarkup84());else if(old.src!==src)old.src=src}
+}
+const choices84={
+ density:[['compact','Compact','Щільно'],['normal','Normal','Звично'],['comfort','Roomy','Вільно']],
+ card84:[['classic','Classic','Класика'],['line','Stripe','Смуга'],['wash','Tint','Тон'],['square','Sharp','Кути']],
+ dim84:[[50,'Soft','Легко'],[70,'Medium','Помірно'],[85,'Strong','Сильно']]
+}
+let personalTab84='style'
+function photoControls84(k){return `<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
+function identity84(u){
+ return `<div class="identity84"><span class="ht-profile-avatar">${activeCloudProfile===u.id&&prefs.avatar84?avatarMarkup84():esc(Array.from(u.display_name||u.username)[0].toUpperCase())}</span><div><b>${esc(u.display_name)}</b><small>@${esc(u.username)}</small></div></div>`
+}
+function localPhoto84(){
+ return `<div class="card hero84"><div class="pic84">${prefs.avatar84?avatarMarkup84():icon('profile')}</div><div><b>${ct('Local profile','Локальний профіль')}</b><small>${ct('Photo on this device only','Фото лише на цьому пристрої')}</small></div>${photoControls84('avatar84')}</div>`
+}
+function personal84(){
+ const L=(en,uk)=>prefs.lang==='uk'?uk:en
+ const group=(label,body)=>`<section class="card group84"><h2>${label}</h2>${body}</section>`
+ const opts=k=>`<div class="opts84">${choices84[k].map(([v,en,uk])=>`<button data-opt84="${k}" data-val84="${v}" aria-pressed="${prefs[k]===v}">${L(en,uk)}</button>`).join('')}</div>`
+ const photo=photoControls84
+ const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0],p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0],dark=document.documentElement.dataset.resolvedTheme==='dark'
+ const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Screen','Екран'],['winter','Christmas','Різдво']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
+ if(personalTab84==='winter')return nav+holidaySettings()
+ if(personalTab84==='screen')return nav+`<div class="personal84">
+ ${group(L('Habit cards','Картки звичок'),`<div class="habit sample84" style="--habit-color:${presetAccent('blue',true)}"><span>📖</span><div><b>${L('Reading','Читання')}</b>${prefs.showDescriptions?'<small>'+L('10 pages','10 сторінок')+'</small>':''}${prefs.showStreaks?'<small>'+L('Streak · 5','Серія · 5')+'</small>':''}</div><i>✓</i></div>${opts('card84')}<b>${L('Density','Щільність')}</b>${opts('density')}${prefToggle('showDescriptions','Показувати описи звичок')}${prefToggle('showStreaks','Показувати серії')}`)}
+ ${group(L('Today','Сьогодні'),[['date84','Дата вгорі'],['portrait84','Фото біля назви'],['showProgress','Показувати прогрес дня'],['showCalendar','Показувати календар'],['hideCompleted','Приховувати виконані сьогодні']].filter(([k])=>k!=='portrait84'||prefs.avatar84).map(([k,n])=>prefToggle(k,n)).join('')+`<button data-preview-appearance="yes" class="primary">${L('View Today','Переглянути «Сьогодні»')}</button>`)}
+ ${group(L('Computer','Комп’ютер'),prefSelect('desktopLayout','Макет на комп’ютері',[['auto','Автоматична'],['mobile','Мобільний']]))}
+ </div>`
+ return nav+`<div class="personal84">
+ ${group(L('Theme','Тема'),`${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}<div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}</div><b>${t('Стиль інтерфейсу')}</b>${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}`)}
+ ${group(L('Color palettes','Кольорові палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
+ ${group(L('Wallpaper','Фон'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small><div class="settings-group">${appearanceRow('appearance-background','wallpaper','Фон застосунку','20 вбудованих фонів',`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
+ <div class="card pref-group">${appAppearance()}</div>
+ </div><div class="footer84">${appearancePreviewButton('Перегляд поточного оформлення')}<button class="settings-action" data-reset84="yes">${L('Reset personalization','Скинути персоналізацію')}</button></div>`
+}
+function change84(patch){
+ const next=normalizePrefs({...prefs,...patch})
+ try{
+ if(activeCloudProfile&&patch.avatar84&&new TextEncoder().encode(JSON.stringify({...snapshotNow(),preferences:{...snapshotNow().preferences,avatar84:patch.avatar84}})).length>1536*1024)throw Error()
+ localStorage.setItem(profileStorageKey('habit-tracker-prefs'),JSON.stringify(next))
+ }catch{alert(ct('Not enough space. Nothing changed.','Бракує місця. Зміни не збережено.'));return false}
+ prefs=next;apply();render();cloudSchedule()
+ if('avatar84' in patch)document.querySelector('#accountPanel')?.dispatchEvent(new Event('profilephoto'))
+ return true
+}
+document.addEventListener('click',e=>{
+ const d=e.target.closest('button')?.dataset;if(!d)return
+ if(['style','screen','winter'].includes(d.page84)){personalTab84=d.page84;render();$('main').scrollTop=0;document.querySelector('[data-page84="'+personalTab84+'"]')?.focus({preventScroll:true});return}
+ if(d.set84&&sets84.some(x=>x[0]===d.set84))change84({paletteStyle:d.set84,accent:'multi'})
+ if(d.opt84&&Object.hasOwn(choices84,d.opt84)){const item=choices84[d.opt84].find(x=>String(x[0])===d.val84);if(item)change84({[d.opt84]:item[0]})}
+ if(d.pick84||d.remove84)photoAction84(d)
+
+ if(d.reset84&&confirm(ct('Reset theme, Christmas, cards, colors, wallpaper and Today? Your avatar and habits stay.','Скинути тему, різдвяний декор, картки, кольори, фон і вигляд «Сьогодні»? Аватарка й звички залишаться.'))){
+ const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','holiday','winterBackground','snow','winterDecor','card84','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
+})
+document.addEventListener('change',e=>{const k=e.target.dataset.pref;if(['date84','portrait84'].includes(k))change84({[k]:e.target.checked})},true)
+function photoAction84(d){
+ const k=d.pick84||d.remove84
+ if(!['wall84','avatar84'].includes(k))return
+ if(d.pick84)choose84(k)
+ else if(confirm(ct('Remove this photo?','Видалити це фото?')))change84({[k]:''})
+}
+function choose84(key){
+ const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp'
+ file.onchange=async()=>{
+ const f=file.files[0];if(!f)return
+ if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024)return alert(ct('Choose a JPG, PNG or WebP up to 20 MB.','Вибери JPG, PNG або WebP до 20 МБ.'))
+ const url=URL.createObjectURL(f),im=new Image()
+ try{im.src=url;await im.decode();if(!im.naturalWidth||im.naturalWidth*im.naturalHeight>60000000)throw Error()
+ if(tab==='settings'&&(key==='wall84'?settingsSection==='personal84':settingsSection==='account'&&(!activeCloudProfile||document.querySelector('#accountPanel[open]')))&&!document.documentElement.hasAttribute('data-ht83-mask'))crop84(im,key)
+ }catch{alert(ct('Could not open this photo. Try a smaller JPG.','Не вдалося відкрити фото. Спробуй менший JPG.'))}finally{URL.revokeObjectURL(url)}
+ };file.click()
+}
+function crop84(im,key){
+ const face=key==='avatar84',d=document.createElement('dialog'),L=ct
+ d.id='crop84';d.setAttribute('aria-labelledby','cropTitle84')
+ d.innerHTML=`<h2 id="cropTitle84">${face?L('Profile photo','Фото профілю'):L('Wallpaper','Фон')}</h2><canvas width="480" height="480"></canvas><small>${L('Drag to position','Перетягни фото, щоб вибрати фрагмент')}</small><label>${L('Zoom','Масштаб')}<input type="range" min="1" max="4" step="0.01" value="1"></label><div class="actions84"><button>${L('Cancel','Скасувати')}</button><button class="primary">${L('Save','Зберегти')}</button></div>`
+ document.body.append(d);const canvas=d.querySelector('canvas'),slider=d.querySelector('input'),[cancel,save]=d.querySelectorAll('button')
+ const W=im.naturalWidth,H=im.naturalHeight,ratio=face?1:Math.min(2,Math.max(.45,innerWidth/innerHeight))
+ canvas.height=Math.round(480/ratio);if(face)canvas.style.borderRadius='50%'
+ let x=W/2,y=H/2,w,h,drag
+ function draw(target=canvas){w=Math.min(W,H*ratio)/Number(slider.value);h=w/ratio;x=Math.max(w/2,Math.min(x,W-w/2));y=Math.max(h/2,Math.min(y,H-h/2));const c=target.getContext('2d');c.fillStyle='#202024';c.fillRect(0,0,target.width,target.height);c.imageSmoothingQuality='high';c.drawImage(im,x-w/2,y-h/2,w,h,0,0,target.width,target.height)}
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,x,y]}
+ canvas.onpointermove=e=>{if(drag){x=drag[2]-(e.clientX-drag[0])*w/canvas.clientWidth;y=drag[3]-(e.clientY-drag[1])*h/canvas.clientHeight;draw()}}
+ canvas.onlostpointercapture=()=>drag=null;slider.oninput=()=>draw()
+ cancel.onclick=()=>d.close();d.onclose=()=>{im.src='';d.remove()}
+ save.onclick=()=>{
+ const out=document.createElement('canvas')
+ for(let size=face?240:1440;size>=120;size=Math.floor(size*.77)){
+ out.width=Math.round(size*Math.min(1,ratio));out.height=Math.round(size*Math.min(1,1/ratio));draw(out)
+ for(const quality of [.88,.72,.55]){const data=out.toDataURL('image/jpeg',quality);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=(face?46000:97000)){if(change84({[key]:data}))d.close();return}}
+ }
+ alert(L('Try another photo.','Спробуй інше фото.'))
+ }
+ d.showModal();draw()
+}

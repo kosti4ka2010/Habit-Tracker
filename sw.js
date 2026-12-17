@@ -1,5 +1,18 @@
-const CACHE='habit-tracker-v0.8.3-release-16c';
+const CACHE='habit-tracker-v0.8.4-release-1';
 const assets=[
+  "./manifest-dusk.json",
+  "./install-dusk.html",
+  "./icon-dusk-192.png",
+  "./icon-dusk-512.png",
+  "./manifest-lagoon.json",
+  "./install-lagoon.html",
+  "./icon-lagoon-192.png",
+  "./icon-lagoon-512.png",
+  "./manifest-ember.json",
+  "./install-ember.html",
+  "./icon-ember-192.png",
+  "./icon-ember-512.png",
+
   "./",
   "./app.css",
   "./onboarding-background.svg",
@@ -61,6 +74,17 @@ const assets=[
   "./app.js"
 ];
 const shell=new Set(assets.map(a=>new URL(a,self.registration.scope).href));
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await Promise.all(assets.map(async path=>{
+    const url=new URL(path,self.registration.scope);
+    const key=url.href;
+    if(/\.(js|css)$/.test(path))url.searchParams.set('build',CACHE);
+    const response=await fetch(url,{cache:'reload'});
+    if(!response.ok)throw Error('Could not cache '+path);
+    await cache.put(key,response);
+  }));
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('habit-tracker-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;u.search='';u.hash='';if(!shell.has(u.href))return;e.respondWith(caches.open(CACHE).then(async c=>await c.match(u.href)||fetch(e.request)));});
