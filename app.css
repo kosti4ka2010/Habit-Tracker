@@ -962,7 +962,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  background-image:radial-gradient(ellipse at 8% 0%,#ffffff17,transparent 59%),radial-gradient(ellipse at 96% 35%,#ffffff0a,transparent 56%),radial-gradient(ellipse at 40% 100%,#ffffff0e,transparent 65%);
  background-size:100% 100vh;background-repeat:no-repeat
 }
-:root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){
+:root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,.lens-sample86),:root[data-liquid86] #undoBanner{
  background:var(--lg-ray),rgb(var(--lg-base) / var(--lg-fill))!important;
  border-color:var(--lg-edge)!important;box-shadow:var(--lg-rim)!important;
  -webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter)
@@ -976,7 +976,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 :root[data-liquid86] :is(.opts84,.swatch84,.calendar-head button,.calendar-switch button:not(.selected-control),.habit .symbol,.habit .e-btn){
  background:var(--lg-chip);box-shadow:inset 0 1px 0 var(--lg-edge)
 }
-:root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--lg-edge))!important}
+:root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--accent))!important}
 :root[data-liquid86][data-card84=wash] .habit.habit{
  background:var(--lg-ray),linear-gradient(color-mix(in srgb,var(--habit-color,var(--accent)) 14%,transparent) 0 100%),rgb(var(--lg-base) / var(--lg-fill))!important
 }
@@ -994,7 +994,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  :root[data-liquid86] :is(.nav,.card,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){--lg-fill:.93}
 }
 @media(prefers-reduced-transparency:reduce){
- :root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){--lg-fill:1!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ :root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,.lens-sample86),:root[data-liquid86] #undoBanner{--lg-fill:1!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
 /* The glass finish and the palette are separate choices. */
 :root[data-liquid86][data-adapt86]:is([data-resolved-theme], [data-holiday]){--lg-base:var(--studio-tint)}
@@ -1056,3 +1056,23 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .tiles86 button{gap:5px}
 .tiles86 .tile86{transition:transform .16s ease}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.tiles86 button:hover .tile86{transform:translateY(-2px)}}
+/* Keep habit accents independent of the glass rim. */
+:root[data-card84=line] :is(.card.habit,.card.break-card){border-inline-start:4px solid var(--habit-color,var(--accent))!important}
+:root[data-card84=square] .card.break-card{border-radius:8px!important}
+.stack86,.inside86{display:grid;gap:14px;min-width:0}
+.personal84 .more86{gap:0;padding-block:5px}
+.fold86{min-width:0}
+.fold86+.fold86{border-top:1px solid var(--line)}
+.fold86 summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;font-weight:600;list-style:none}
+.fold86 summary::-webkit-details-marker{display:none}
+.fold86 summary span{display:flex;color:var(--muted)}
+.fold86 summary svg{width:17px;height:17px}
+.fold86[open] summary span{transform:rotate(90deg)}
+.inside86{padding:4px 0 14px;grid-template-columns:minmax(0,1fr)}
+.inside86 .card{padding:10px}
+.personal84 .simple86,.simple86>*{min-width:0}
+.simple86 .settings-group{margin:0}
+.simple86 .group84>.fold86{border-top:1px solid var(--line)}
+.opts84.nav84{grid-template-columns:1fr 1.42fr 1fr}
+.nav84 button{padding-inline:2px;font-size:clamp(12px,3.2vw,15px)}
+.personal84.simple86 .glassModes86{grid-template-columns:minmax(0,1fr)}

@@ -211,6 +211,11 @@ const choices84={
  dim84:[[50,'Soft','Легко'],[70,'Medium','Помірно'],[85,'Strong','Сильно']]
 }
 let personalTab84='style'
+const folds86=new Set()
+document.addEventListener('toggle',e=>{
+ const key=e.target.dataset?.fold86
+ if(key&&e.target.isConnected) e.target.open?folds86.add(key):folds86.delete(key)
+},true)
 function photoControls84(k){return `<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
 function identity84(u){
  return `<div class="identity84"><span class="ht-profile-avatar">${activeCloudProfile===u.id&&prefs.avatar84?avatarMarkup84():esc(Array.from(u.display_name||u.username)[0].toUpperCase())}</span><div><b>${esc(u.display_name)}</b><small>@${esc(u.username)}</small></div></div>`
@@ -224,22 +229,32 @@ function personal84(){
  const opts=k=>`<div class="opts84">${choices84[k].map(([v,en,uk])=>`<button data-opt84="${k}" data-val84="${v}" aria-pressed="${prefs[k]===v}">${L(en,uk)}</button>`).join('')}</div>`
  const photo=photoControls84
  const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0],p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0],dark=document.documentElement.dataset.resolvedTheme==='dark'
- const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Screen','Екран'],['winter','Christmas','Різдво']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
+ const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Cards & Today','Картки й день'],['winter','Christmas','Різдво']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
  if(personalTab84==='winter')return nav+holidaySettings()
  if(personalTab84==='screen')return nav+`<div class="personal84">
- ${group(L('Habit cards','Картки звичок'),`<div class="habit sample84" style="--habit-color:${presetAccent('blue',true)}"><span>📖</span><div><b>${L('Reading','Читання')}</b>${prefs.showDescriptions?'<small>'+L('10 pages','10 сторінок')+'</small>':''}${prefs.showStreaks?'<small>'+L('Streak · 5','Серія · 5')+'</small>':''}</div><i>✓</i></div>${opts('card84')}<b>${L('Density','Щільність')}</b>${opts('density')}${prefToggle('showDescriptions','Показувати описи звичок')}${prefToggle('showStreaks','Показувати серії')}`)}
+ ${group(L('Habit cards','Картки звичок'),`<div class="card habit sample84" style="--habit-color:${presetAccent('blue',true)}"><span>📖</span><div><b>${L('Reading','Читання')}</b>${prefs.showDescriptions?'<small>'+L('10 pages','10 сторінок')+'</small>':''}${prefs.showStreaks?'<small>'+L('Streak · 5','Серія · 5')+'</small>':''}</div><i>✓</i></div>${opts('card84')}<b>${L('Density','Щільність')}</b>${opts('density')}${prefToggle('showDescriptions','Показувати описи звичок')}${prefToggle('showStreaks','Показувати серії')}`)}
  ${group(L('Today','Сьогодні'),[['date84','Дата вгорі'],['portrait84','Фото біля назви'],['showProgress','Показувати прогрес дня'],['showCalendar','Показувати календар'],['hideCompleted','Приховувати виконані сьогодні']].filter(([k])=>k!=='portrait84'||prefs.avatar84).map(([k,n])=>prefToggle(k,n)).join('')+`<button data-preview-appearance="yes" class="primary">${L('View Today','Переглянути «Сьогодні»')}</button>`)}
  ${group(L('Computer','Комп’ютер'),prefSelect('desktopLayout','Макет на комп’ютері',[['auto','Автоматична'],['mobile','Мобільний']]))}
  </div>`
- return nav+`<div class="personal84">
- <section class="card glassModes86">
+ const fold=(key,label,content)=>`<details class="fold86" data-fold86="${key}" ${folds86.has(key)?'open':''}><summary>${label}<span aria-hidden="true">${icon('chevron')}</span></summary><div class="inside86">${content}</div></details>`
+ return nav+`<div class="personal84 simple86">
+ <section class="card group84">
+ <h2>${L('Appearance','Вигляд')}</h2>
+ ${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}
+ <div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}${appearanceRow('appearance-background','wallpaper','Фон застосунку',prefs.wall84?L('Custom photo','Власне фото'):t(p.label),`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>
+ ${fold('photo',L('My wallpaper photo','Моє фото на фоні'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
+ </section>
+ <div class="stack86">
+  <section class="card glassModes86">
  <div><h2>Liquid Glass</h2><small>${!prefs.liquid86?L('Use the selected theme’s surfaces.','Картки й меню у стилі вибраної теми.'):prefs.adapt86?L('Tint follows the wallpaper, photo or theme.','Відтінок підлаштовується під фон, фото або тему.'):L('Clear glass with white highlights.','Прозоре скло з білими відблисками.')}</small></div>
  <div class="opts84" role="group" aria-label="Liquid Glass">${[['off','Off','Вимкнено'],['clear','Neutral','Нейтральне'],['auto','Adaptive','Адаптивне']].map(([id,en,uk])=>`<button type="button" data-mode86="${id}" aria-pressed="${id===(!prefs.liquid86?'off':prefs.adapt86?'auto':'clear')}">${L(en,uk)}</button>`).join('')}</div>
  </section>
- ${group(L('Theme','Тема'),`${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}<div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}</div><b>${t('Стиль інтерфейсу')}</b>${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}`)}
- ${group(L('Color palettes','Кольорові палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
- ${group(L('Wallpaper','Фон'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small><div class="settings-group">${appearanceRow('appearance-background','wallpaper','Фон застосунку','32 вбудовані фони',`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
- <div class="card pref-group">${appAppearance()}</div>
+ <section class="card group84 more86">
+ ${fold('colors',L('Colors & palettes','Кольори й палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
+ ${fold('detail',L('Interface & contrast','Інтерфейс і контраст'),`<b>${t('Стиль інтерфейсу')}</b>${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}`)}
+ ${fold('icon',L('App icon & launch','Іконка й запуск'),appAppearance())}
+ </section>
+ </div>
  </div><div class="footer84">${appearancePreviewButton('Перегляд поточного оформлення')}<button class="settings-action" data-reset84="yes">${L('Reset personalization','Скинути персоналізацію')}</button></div>`
 }
 function change84(patch){
