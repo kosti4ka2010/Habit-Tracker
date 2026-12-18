@@ -928,3 +928,17 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  :root[data-desktop-layout=auto] .menu85 section:last-child:nth-child(odd){grid-column:1/-1}
  .menu85 .settings-row:hover .settings-text b{color:var(--accent)}
 }
+
+/* Keep long lists cheap to scroll, without clipping focused controls. */
+:root:is([data-speed86=balanced],[data-speed86=eco]) :is(.today-habits [data-habit-card],.manage-list [data-sort-card]):not(:focus-within){
+ content-visibility:auto;contain-intrinsic-block-size:auto 94px;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+:root:is([data-speed86=balanced],[data-speed86=eco]) .today-habits .counted-habit:not(:focus-within){contain-intrinsic-block-size:auto 154px}
+:root[data-speed86=eco] :is(.card,.nav,.habit,.symbol,.settings-icon){
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important
+}
+:root[data-speed86=eco] .nav{background:var(--card)!important}
+:root[data-speed86=eco] #holidaySnow{display:none!important}
+:root[data-speed86=eco] :is(#view,.nav,.card,.habit,.nav-pill,.bar i){transition-duration:0s!important;animation-duration:1ms!important}
+.control85 select{max-width:100%}

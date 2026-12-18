@@ -20,7 +20,20 @@ Object.assign(dict,{
 Object.assign(dict,{'Оформлення':'Appearance','Додаткові параметри':'Advanced options','Інші періоди':'Other periods','Редагувати нотатку':'Edit note','Більше дій':'More actions','Дата початку не може бути пізнішою за перший збережений запис.':'The start date cannot be later than the first saved entry.'});
 const newId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 'use strict';const $=s=>document.querySelector(s), key=profileStorageKey('habit-tracker-v1');let state={habits:[],logs:{},counts:{}},readFailed=false;
-function safeBackupTree(x){const stack=[[x,0]];let count=0;while(stack.length){const [v,depth]=stack.pop();if(++count>1000000||depth>32)return false;if(typeof v==='string'&&v.length>100000)return false;if(v&&typeof v==='object'){for(const k of Object.keys(v)){if(['__proto__','prototype','constructor'].includes(k)||k.length>1000)return false;stack.push([v[k],depth+1])}}}return true}
+function safeBackupTree(x){
+ let count=0;
+ function visit(v,depth){
+  if(++count>1000000||depth>32)return false;
+  if(typeof v==='string')return v.length<=100000;
+  if(v&&typeof v==='object'){
+   for(const k of Object.keys(v)){
+    if(k==='__proto__'||k==='prototype'||k==='constructor'||k.length>1000||!visit(v[k],depth+1))return false
+   }
+  }
+  return true
+ }
+ return visit(x,0)
+}
 function validDate(k){if(typeof k!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(k)||k<'1900-01-01'||k>'9998-12-31')return false;const d=new Date(k+'T12:00:00');return !isNaN(d)&&dateKey(d)===k}function validExtra(h){return (!('targets' in h)||(Array.isArray(h.targets)&&h.targets.every(x=>x&&validDate(x.from)&&Number.isInteger(x.target)&&x.target>=1&&x.target<=9999&&typeof x.unit==='string')))&&(!('color' in h)||typeof h.color==='string')&&(!('schedules' in h)||(Array.isArray(h.schedules)&&h.schedules.every(x=>x&&validDate(x.from)&&Array.isArray(x.days)&&x.days.length>0&&x.days.length<=7&&new Set(x.days).size===x.days.length&&x.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6))))&&(!('archives' in h)||(Array.isArray(h.archives)&&h.archives.every(x=>x&&validDate(x.from)&&(x.to===null||(validDate(x.to)&&x.to>=x.from)))))}function validSystem(x){if(x.categories!==undefined&&(!Array.isArray(x.categories)||x.categories.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'||typeof c.emoji!=='string'||typeof c.color!=='string')||new Set(x.categories.map(c=>c.id)).size!==x.categories.length))return false;for(const h of x.habits||[]){if(h.kind!==undefined&&!['build','break'].includes(h.kind))return false;if(h.kind==='break'&&((h.rules||[]).some(r=>r?.period!=='day'||r?.type!=='check')||(h.targets||[]).some(r=>r?.target!==1)))return false;if(h.counterStep!==undefined&&(!Number.isInteger(h.counterStep)||h.counterStep<1||h.counterStep>9999))return false;if(h.categoryId!==undefined&&typeof h.categoryId!=='string')return false;if(h.rules!==undefined&&(!Array.isArray(h.rules)||h.rules.some(r=>!r||!validDate(r.from)||(r.anchor!==undefined&&!validDate(r.anchor))||!['day','week','month','interval','once'].includes(r.period)||!['check','count','time'].includes(r.type)||!Number.isInteger(r.interval)||r.interval<1||r.interval>365||!Number.isInteger(r.step)||r.step<1||r.step>9999||!(r.end===null||validDate(r.end))||!(r.deadline===null||validDate(r.deadline)))))return false;if(h.pauses!==undefined&&(!Array.isArray(h.pauses)||h.pauses.some(r=>!r||!validDate(r.from)||!(r.to===null||(validDate(r.to)&&r.to>=r.from)))))return false;}for(const field of ['notes','statuses'])if(x[field]!==undefined&&(!x[field]||typeof x[field]!=='object'||Array.isArray(x[field])||Object.entries(x[field]).some(([k,row])=>!validDate(k)||!row||typeof row!=='object'||Array.isArray(row)||Object.values(row).some(v=>field==='notes'?typeof v!=='string':!['skip','missed'].includes(v)))))return false;return true}function valid(x){return x&&(!('counts' in x)||(x.counts&&typeof x.counts==='object'&&!Array.isArray(x.counts)&&Object.entries(x.counts).every(([k,a])=>validDate(k)&&a&&typeof a==='object'&&!Array.isArray(a)&&Object.values(a).every(v=>Number.isInteger(v)&&v>=0&&v<=999999))))&&Array.isArray(x.habits)&&x.logs&&typeof x.logs==='object'&&!Array.isArray(x.logs)&&x.habits.every(h=>h&&typeof h.id==='string'&&!['__proto__','prototype','constructor'].includes(h.id)&&h.id.length<=1000&&typeof h.name==='string'&&typeof h.goal==='string'&&typeof h.symbol==='string'&&validDate(h.created)&&validExtra(h))&&new Set(x.habits.map(h=>h.id)).size===x.habits.length&&Object.entries(x.logs).every(([k,a])=>validDate(k)&&Array.isArray(a)&&a.every(v=>typeof v==='string'))&&validSystem(x)}try{const raw=localStorage.getItem(key);if(raw){const x=JSON.parse(raw);if(!safeBackupTree(x)||!valid(x))throw Error();state=x}}catch(e){readFailed=true;$('#notice').textContent=t('Не вдалося прочитати збережені дані.')}
 function save() {
   statsCache812=null;
@@ -39,4 +52,13 @@ function save() {
   cloudSchedule();
   return true;
 }
-function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function shift(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}let render81=null;const today=()=>render81?.day??dateKey(new Date());let selected=new Date(),tab='today',editing=null;const fmt=(d,o)=>d.toLocaleDateString(prefs.lang==='en'?'en-US':'uk-UA',o);const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const targetInfo=(h,k)=>h.targets?.length===1&&h.targets[0].from<=k?h.targets[0]:(h.targets||[]).filter(x=>x.from<=k).sort((a,b)=>b.from.localeCompare(a.from))[0]||{target:1,unit:''};
+function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function shift(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}let render81=null;const today=()=>render81?.day??dateKey(new Date());let selected=new Date(),tab='today',editing=null;const formats86=new Map();
+function fmt(d,o){
+ const locale=prefs.lang==='en'?'en-US':'uk-UA',key=locale+JSON.stringify(o);
+ if(!formats86.has(key)){
+  if(formats86.size>=32)formats86.clear();
+  formats86.set(key,new Intl.DateTimeFormat(locale,o))
+ }
+ return formats86.get(key).format(d)
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const targetInfo=(h,k)=>h.targets?.length===1&&h.targets[0].from<=k?h.targets[0]:(h.targets||[]).filter(x=>x.from<=k).sort((a,b)=>b.from.localeCompare(a.from))[0]||{target:1,unit:''};
