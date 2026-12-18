@@ -945,3 +945,69 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 
 :root[data-speed86=eco] .settings-page .card{background:color-mix(in srgb,var(--card) 94%,transparent)!important}
 @media(prefers-reduced-motion:reduce){main.edge-return,.ht-pull-refresh{transition:none!important}}
+
+/* Liquid Glass — optional material independent of the chosen palette. */
+.personal84 .lens86{grid-column:1/-1;grid-template-columns:minmax(0,1fr);align-items:center;gap:12px;padding:14px}
+.lens86 .pref-toggle{padding:2px 5px}
+.lens86 strong{font-size:19px;letter-spacing:-.45px}
+.lens-scene86{display:grid;place-items:center;min-height:105px;padding:14px 8px;border-radius:16px;background:
+ radial-gradient(ellipse 52% 165% at 16% 154%,#3ce6eb 12%,#1479fa 47%,transparent 48%),
+ radial-gradient(ellipse 50% 175% at 93% -74%,#ffdfab 23%,#ff8f9f 63%,transparent 64%),
+ linear-gradient(135deg,#183db8,#9770ff 50%,#ff8396)}
+.lens-sample86{width:min(92%,230px);display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;color:var(--ink);padding:11px 14px;background:var(--card);border-radius:20px}
+.lens-sample86 b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+@media(min-width:760px){.personal84 .lens86{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}.lens86 .pref-toggle{grid-area:1/1}.lens-scene86{min-height:84px}}
+@media(min-width:760px){:root[data-desktop-layout=mobile] .personal84 .lens86{grid-template-columns:1fr;gap:12px}:root[data-desktop-layout=mobile] .lens86 .pref-toggle{grid-area:auto}}
+
+:root[data-liquid86]{
+ --lg-base:18 22 33;--lg-fill:.60;--lg-veil:.82;--lg-edge:#ffffff36;--lg-top:#ffffff63;--lg-shadow:#050a1929;
+ --lg-ray:linear-gradient(143deg,#ffffff1f,transparent 27%,transparent 72%,#c0deff0e);
+ --lg-rim:inset 0 1px 0 var(--lg-top),inset 1px 0 0 var(--lg-edge),inset -1px -1px 0 #ffffff1c,0 5px 18px var(--lg-shadow);
+ --lg-filter:blur(19px) saturate(155%);--lg-chip:#ffffff12;--lg-active:#ffffff26
+}
+:root[data-liquid86][data-resolved-theme=light]:not([data-holiday=on]){
+ --lg-base:252 253 255;--lg-fill:.66;--lg-veil:.88;--lg-edge:#ffffff96;--lg-top:#fff;
+ --lg-shadow:#263d611a;--lg-chip:#ffffff59;--lg-active:#fffc;
+ --lg-ray:linear-gradient(142deg,#ffffff70,transparent 35%,transparent 70%,#fff3)
+}
+:root[data-liquid86][data-background=classic][data-holiday=off] body:not(.wall84){
+ background-image:radial-gradient(ellipse at 8% 0%,#648bff38,transparent 59%),radial-gradient(ellipse at 96% 35%,#a569ec30,transparent 56%),radial-gradient(ellipse at 40% 100%,#21b6cd21,transparent 65%);
+ background-size:100% 100vh;background-repeat:no-repeat
+}
+:root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){
+ background:var(--lg-ray),rgb(var(--lg-base) / var(--lg-fill))!important;
+ border-color:var(--lg-edge)!important;box-shadow:var(--lg-rim)!important;
+ -webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter)
+}
+:root[data-liquid86] :is(.nav,dialog,.ht-pull-refresh,#undoBanner){
+ --lg-fill:var(--lg-veil);--lg-filter:blur(26px) saturate(170%)
+}
+:root[data-liquid86] .nav .nav-pill,:root[data-liquid86] .opts84 button[aria-pressed=true]{
+ background:var(--lg-ray),var(--lg-active);box-shadow:var(--lg-rim)
+}
+:root[data-liquid86] :is(.opts84,.swatch84,.calendar-head button,.calendar-switch button:not(.selected-control),.habit .symbol,.habit .e-btn){
+ background:var(--lg-chip);box-shadow:inset 0 1px 0 var(--lg-edge)
+}
+:root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--lg-edge))!important}
+:root[data-liquid86][data-card84=wash] .habit.habit{
+ background:var(--lg-ray),linear-gradient(color-mix(in srgb,var(--habit-color,var(--accent)) 14%,transparent) 0 100%),rgb(var(--lg-base) / var(--lg-fill))!important
+}
+:root[data-liquid86] .lens-sample86{--lg-filter:blur(11px) saturate(155%);--lg-fill:.48}
+:root[data-liquid86] .lens86 .pref-switch{box-shadow:inset 0 1px 3px #0002,inset 0 0 0 1px var(--lg-edge)}
+:root[data-liquid86] .lens86 input:checked+.pref-switch:after{box-shadow:0 2px 5px #00432844,inset 0 -2px 3px #dde9ed}
+:root[data-liquid86] :is(.nav,.card,dialog) .hint{color:color-mix(in srgb,var(--ink) 80%,transparent)}
+/* Avoid per-row blur in long lists. */
+:root[data-liquid86]:is([data-speed86=balanced],[data-speed86=eco]) :is(.habit,[data-sort-card]){
+ --lg-fill:.78;--lg-filter:none;box-shadow:inset 0 1px 0 var(--lg-edge)!important
+}
+:root[data-liquid86][data-speed86=eco] :is(.card,.nav){
+ --lg-fill:.79;background:var(--lg-ray),rgb(var(--lg-base) / var(--lg-fill))!important;
+ box-shadow:inset 0 1px 0 var(--lg-top),inset 0 0 0 1px var(--lg-edge)!important
+}
+:root[data-liquid86][data-speed86=eco] .nav{--lg-fill:.94}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ :root[data-liquid86] :is(.nav,.card,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){--lg-fill:.93}
+}
+@media(prefers-reduced-transparency:reduce){
+ :root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){--lg-fill:1!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

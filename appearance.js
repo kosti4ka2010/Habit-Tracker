@@ -59,7 +59,7 @@ function themePackPage(){const p=backgroundPresets.find(x=>x.id===prefs.backgrou
 function backgroundPage(){const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0];return `<div class="card bg-library"><div class="bg-grid appearance-background-grid">${backgroundPresets.map(p=>`<button class="bg-option" data-background-pick="${p.id}" aria-pressed="${prefs.background===p.id}">${previewMarkup(pack,p,prefs.background===p.id)}<small>${t(p.label)}</small></button>`).join('')}</div></div><p class="hint">${t('Фон не змінює акцентний колір. Святкова тема має пріоритет.')}</p>${appearancePreviewButton('Перегляд фону')}`}
 function accentPage(){const ids=['white','red','orange','yellow','green','cyan','blue','purple','multi'];return `<h2 class="appearance-heading">${t('Палітра кольорів')}</h2><div class="card pref-group">${appearanceSegments('palette-style',[['classic','Класична палітра'],['vivid','Яскрава палітра'],['pastel','Пастельна палітра'],['coast','Узбережжя'],['orchid','Орхідея'],['harvest','Осінь']])}</div><div class="card palette accent-grid">${ids.map(id=>`<button class="swatch" data-accent="${id}" aria-pressed="${prefs.accent===id}"><i style="background:${id==='multi'?rainbowAccent():presetAccent(id,true)};color:${id==='multi'?'#111':contrastInk(presetAccent(id,true))}">${prefs.accent===id?'✓':''}</i>${t(id==='multi'?'Багатоколірний':palette[id][0])}</button>`).join('')}</div><p class="hint">${t('Палітра змінює стандартні акценти, але не власний HEX.')}</p><h2 class="appearance-heading">${t('Власний колір')}</h2><div class="card pref-group"><p class="hint">${t('Обери будь-який відтінок або введи HEX.')}</p><div class="custom-accent-row"><input id="customAccentPicker" type="color" value="${prefs.customAccent}" aria-label="${t('Вибір кольору')}"><input id="customAccentHex" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7" value="${prefs.customAccent.toUpperCase()}" aria-label="HEX"></div><button class="custom-accent-preview" type="button" id="customAccentPreview" tabindex="-1" style="background:${prefs.customAccent};color:${contrastInk(prefs.customAccent)}">${t('Перегляд')} ✓</button><button class="primary settings-action" data-custom-accent-apply="1">${t('Використати власний колір')}${prefs.accent==='custom'?' ✓':''}</button></div>${appearancePreviewButton('Перегляд акценту')}`}
 function updateCustomPreview(c){const el=$('#customAccentPreview');if(el){el.style.background=c;el.style.color=contrastInk(c)}}
-function resetAppearance(){if(!confirm(t('Скинути лише оформлення до стандартних параметрів? Звички, історія та інші налаштування залишаться.')))return;const defaults=defaultPrefs();for(const k of ['wall84','dim84','card84','density','theme','visualStyle','themePack','interfaceStyle','background','accent','paletteStyle','customAccent','holiday','winterBackground','snow','winterDecor'])prefs[k]=defaults[k];savePrefs()}
+function resetAppearance(){if(!confirm(t('Скинути лише оформлення до стандартних параметрів? Звички, історія та інші налаштування залишаться.')))return;const defaults=defaultPrefs();for(const k of ['wall84','dim84','card84','liquid86','density','theme','visualStyle','themePack','interfaceStyle','background','accent','paletteStyle','customAccent','holiday','winterBackground','snow','winterDecor'])prefs[k]=defaults[k];savePrefs()}
 
 
 
@@ -75,6 +75,7 @@ function avatarMarkup84(){return '<img class="photo84" alt="" src="'+prefs.avata
 function paint84(){
  const r=document.documentElement,b=document.body,h=document.querySelector('main>.header h1')
  r.dataset.card84=prefs.card84
+ r.toggleAttribute('data-liquid86',prefs.liquid86===true)
  r.toggleAttribute('data-nodate84',!prefs.date84)
  const wall=prefs.wall84&&!prefs.holiday?prefs.wall84:''
  if(b._wall84!==wall){b._wall84=wall;b.style.setProperty('--photo84',wall?'url("'+wall+'")':'none')}
@@ -95,6 +96,12 @@ function identity84(u){
 function localPhoto84(){
  return `<div class="card hero84"><div class="pic84">${prefs.avatar84?avatarMarkup84():icon('profile')}</div><div><b>${ct('Local profile','Локальний профіль')}</b><small>${ct('Photo on this device only','Фото лише на цьому пристрої')}</small></div>${photoControls84('avatar84')}</div>`
 }
+document.addEventListener('change',e=>{
+ if(e.target.id!=='liquid86')return
+ const keyboard=e.target.matches(':focus-visible')
+ if(!change84({liquid86:e.target.checked}))e.target.checked=prefs.liquid86
+ if(keyboard)document.getElementById('liquid86')?.focus({preventScroll:true})
+})
 function personal84(){
  const L=(en,uk)=>prefs.lang==='uk'?uk:en
  const group=(label,body)=>`<section class="card group84"><h2>${label}</h2>${body}</section>`
@@ -109,6 +116,10 @@ function personal84(){
  ${group(L('Computer','Комп’ютер'),prefSelect('desktopLayout','Макет на комп’ютері',[['auto','Автоматична'],['mobile','Мобільний']]))}
  </div>`
  return nav+`<div class="personal84">
+ <section class="card group84 lens86">
+ <div class="lens-scene86" aria-hidden="true"><div class="lens-sample86"><svg viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3"><circle cx="18" cy="18" r="15" opacity=".25"/><circle cx="18" cy="18" r="15" stroke-dasharray="71 95" transform="rotate(-90 18 18)" stroke-linecap="round"/><path d="M12 18l4 4 8-9" stroke-linecap="round" stroke-linejoin="round"/></svg>${L('Today','Сьогодні')}<b>75%</b></div></div>
+ <label class="pref-toggle" for="liquid86"><span><strong>Liquid Glass</strong><small>${L('Translucent cards, menus and navigation','Напівпрозорі картки, меню й навігація')}</small></span><input id="liquid86" aria-label="Liquid Glass" role="switch" type="checkbox" ${prefs.liquid86?'checked':''}><span class="pref-switch" aria-hidden="true"></span></label>
+ </section>
  ${group(L('Theme','Тема'),`${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}${prefSelect('visualStyle','Стиль фону',[['classic','Класичний'],['black','Абсолютно чорний (темна тема)']])}<div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}</div><b>${t('Стиль інтерфейсу')}</b>${appearanceSegments('appearance-detail',[['minimal','Мінімальний'],['detailed','Деталізований']])}`)}
  ${group(L('Color palettes','Кольорові палітри'),sets84.map(([id,en,uk,colors])=>`<button class="swatch84" data-set84="${id}" aria-pressed="${prefs.paletteStyle===id&&prefs.accent==='multi'}"><b>${L(en,uk)}</b><span>${colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('')+`<button data-settings-section="appearance-accent">${L('All accent colors','Усі акцентні кольори')} ›</button>`)}
  ${group(L('Wallpaper','Фон'),`${prefs.wall84?`<img class="wallPreview84" src="${prefs.wall84}" alt="">`:''}${photo('wall84')}<small>${prefs.holiday?L('Turn off Christmas Edition to see your photo.','Вимкни різдвяну тему, щоб побачити фото.'):L('Device only. Photos are included in JSON backups.','Фон лише на цьому пристрої. Фото входять до JSON-копії.')}</small><div class="settings-group">${appearanceRow('appearance-background','wallpaper','Фон застосунку','20 вбудованих фонів',`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>${prefs.wall84?'<b>'+L('Overlay','Затемнення / освітлення')+'</b>'+opts('dim84'):''}`)}
@@ -133,7 +144,7 @@ document.addEventListener('click',e=>{
  if(d.pick84||d.remove84)photoAction84(d)
 
  if(d.reset84&&confirm(ct('Reset theme, Christmas, cards, colors, wallpaper and Today? Your avatar and habits stay.','Скинути тему, різдвяний декор, картки, кольори, фон і вигляд «Сьогодні»? Аватарка й звички залишаться.'))){
- const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','holiday','winterBackground','snow','winterDecor','card84','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
+ const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','holiday','winterBackground','snow','winterDecor','card84','liquid86','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
 })
 document.addEventListener('change',e=>{const k=e.target.dataset.pref;if(['date84','portrait84'].includes(k))change84({[k]:e.target.checked})},true)
 function photoAction84(d){
