@@ -1118,3 +1118,20 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  :root[data-liquid86][data-resolved-theme=dark][data-speed86=eco] .settings-page .card{--lg-fill:.41}
 }
 :root[data-carbon86][data-holiday=off] .settings-page .card{border-top-color:#ffffff48}
+/* Touch labels are not editable. Preserve text selection for user content. */
+@media (any-pointer:coarse){
+ main,.nav,dialog,button,label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+ :is(input,textarea,[contenteditable],pre,code,[data-secret],.habit-note,.version-detail,a,.selectable87){
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
+ }
+}
+#search87{width:100%;font-size:16px;min-height:44px;padding:10px 15px;border-radius:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);margin:0 0 12px}
+.menu85 [hidden],#profile87[hidden],#empty87[hidden]{display:none!important}
+#empty87{text-align:center;color:var(--muted);padding:20px 0}
+.date87{display:flex;flex-wrap:wrap;min-width:0;justify-content:center;align-items:center;gap:4px 8px}
+.calendar-head .date87 button{font-size:13px;color:var(--accent-readable,var(--ink));padding:5px 10px;min-height:36px;border-radius:18px;font-weight:600}
+#view.drag87{transform:translate3d(var(--offset87,0),0,0);animation:none!important;user-select:none;pointer-events:none}
+.edge87{display:none;position:fixed;left:9px;z-index:9;transform:translateY(-50%);width:38px;height:38px;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:50%;pointer-events:none;box-shadow:0 3px 14px #0002}
+.edge87 svg{width:22px;height:22px}
+.edge87.visible87{display:grid}
+.edge87.ready87{background:var(--accent);color:var(--accent-ink)}
