@@ -2,7 +2,20 @@
 const htOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const htKeys=(...o)=>[...new Set(o.flatMap(x=>Object.keys(x||{})))];
 const htCanon=x=>x===undefined?'undefined':x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(htCanon).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+htCanon(x[k])).join(',')+'}';
-const htEqual=(a,b)=>htCanon(a)===htCanon(b);
+function htEqual(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a)){
+  if(a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(!htEqual(a[i],b[i]))return false;
+ }else{
+  const keys=Object.keys(a);
+  if(keys.length!==Object.keys(b).length)return false;
+  for(const k of keys)if(!htOwn(b,k)||!htEqual(a[k],b[k]))return false;
+ }
+ return true
+}
 const htClone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 function htMerge(base,local,remote){
  const conflicts=[];
@@ -57,6 +70,12 @@ function htMerge(base,local,remote){
  }
  const entries=s=>{const out=Object.create(null),d=s.data;function get(day,id){const k=JSON.stringify([day,id]);return out[k]||(out[k]={})}for(const [day,ids] of Object.entries(d.logs||{}))for(const id of ids)get(day,id).marked=true;for(const f of ['counts','notes','statuses'])for(const [day,row] of Object.entries(d[f]||{}))for(const [id,v] of Object.entries(row))get(day,id)[f]=v;return out};
  const B=base.data,L=local.data,R=remote.data;
+ // A clean device can adopt an import verbatim, without rebuilding every log.
+ if(htEqual(L,B)||htEqual(R,B)||htEqual(L,R)){
+  const data=htClone(htEqual(L,B)?R:L);
+  const preferences=map(base.preferences,local.preferences,remote.preferences,'preferences');
+  return {snapshot:{version:1,data,preferences},conflicts}
+ }
  const habits=ordered(B.habits,L.habits,R.habits,'habits'), categories=ordered(B.categories||[],L.categories||[],R.categories||[],'categories');
  const be=entries(base),le=entries(local),re=entries(remote),merged=map(be,le,re,'entries');
  const data={habits,logs:Object.create(null),counts:Object.create(null),notes:Object.create(null),statuses:Object.create(null),categories};

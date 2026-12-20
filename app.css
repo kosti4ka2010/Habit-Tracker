@@ -523,14 +523,14 @@ button:focus-visible,.heat button:focus-visible,.heat button.chosen,.pref-toggle
 
 /* Keep native momentum, contain scroll chaining and leave navigation fixed. */
 main{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
-main.edge-return{transition:transform 450ms cubic-bezier(.2,.86,.28,1.09)}
+main.edge-return{transition:transform 460ms cubic-bezier(.22,.8,.28,1)}
 main.edge-held{transition:none}
 .ht-pull-refresh{
  top:env(safe-area-inset-top,0px);padding:9px 15px;font-size:13px;
  font-weight:500;text-align:center;line-height:1.25;
  background:color-mix(in srgb,var(--card) 86%,transparent);
  box-shadow:0 3px 14px #0001;
- transition:opacity 165ms ease,transform 320ms cubic-bezier(.2,.8,.25,1)
+ transition:opacity 270ms ease,transform 410ms cubic-bezier(.22,.8,.25,1)
 }
 .ht-pull-refresh.edge-held{transition:none}
 .ht-pull-refresh.edge-held .ht-pull-icon{transform:rotate(var(--angle))}
@@ -928,3 +928,193 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  :root[data-desktop-layout=auto] .menu85 section:last-child:nth-child(odd){grid-column:1/-1}
  .menu85 .settings-row:hover .settings-text b{color:var(--accent)}
 }
+
+/* Keep long lists cheap to scroll, without clipping focused controls. */
+:root:is([data-speed86=balanced],[data-speed86=eco]) :is(.today-habits [data-habit-card],.manage-list [data-sort-card]):not(:focus-within){
+ content-visibility:auto;contain-intrinsic-block-size:auto 94px;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+:root:is([data-speed86=balanced],[data-speed86=eco]) .today-habits .counted-habit:not(:focus-within){contain-intrinsic-block-size:auto 154px}
+:root[data-speed86=eco] :is(.card,.nav,.habit,.symbol,.settings-icon){
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important
+}
+:root[data-speed86=eco] .nav{background:var(--card)!important}
+/* Thin the snowfall on constrained devices, retaining distinct intensities. */
+:root[data-speed86=eco] #holidaySnow i:nth-child(even){display:none}
+:root[data-speed86=eco] #holidaySnow i:nth-child(4n+3){display:none}
+:root[data-speed86=eco] :is(#view,.nav,.card,.habit,.nav-pill,.bar i){transition-duration:0s!important;animation-duration:1ms!important}
+.control85 select{max-width:100%}
+
+:root[data-speed86=eco]:not([data-liquid86]):not([data-carbon86]) .settings-page .card{background:color-mix(in srgb,var(--card) 94%,transparent)!important}
+@media(prefers-reduced-motion:reduce){main.edge-return,.ht-pull-refresh{transition:none!important}}
+
+/* Liquid Glass — optional material independent of the chosen palette. */
+:root[data-liquid86]{
+ --lg-base:48 48 48;--lg-fill:.39;--lg-veil:.68;--lg-edge:#ffffff47;--lg-top:#ffffff94;--lg-shadow:#00000029;
+ --lg-ray:linear-gradient(149deg,#ffffff47,#ffffff17 28%,#ffffff0e 66%,#ffffff2b);
+ --lg-rim:inset 0 1px 0 var(--lg-top),inset 1px 0 0 var(--lg-edge),inset -1px -1px 0 #ffffff1c,0 5px 18px var(--lg-shadow);
+ --lg-filter:blur(23px) saturate(125%);--lg-chip:#ffffff12;--lg-active:#ffffff26
+}
+:root[data-liquid86][data-resolved-theme=light]:not([data-holiday=on]){
+ --lg-base:255 255 255;--lg-fill:.66;--lg-veil:.88;--lg-edge:#ffffff96;--lg-top:#fff;
+ --lg-shadow:#00000018;--lg-chip:#ffffff59;--lg-active:#fffc;
+ --lg-ray:linear-gradient(142deg,#ffffff70,transparent 35%,transparent 70%,#fff3)
+}
+:root[data-liquid86][data-background=classic][data-holiday=off] body:not(.wall84){
+ background-image:radial-gradient(ellipse at 8% 0%,#ffffff17,transparent 59%),radial-gradient(ellipse at 96% 35%,#ffffff0a,transparent 56%),radial-gradient(ellipse at 40% 100%,#ffffff0e,transparent 65%);
+ background-size:100% 100vh;background-repeat:no-repeat
+}
+:root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,.lens-sample86),:root[data-liquid86] #undoBanner{
+ background:var(--lg-ray),rgb(var(--lg-base) / var(--lg-fill))!important;
+ border-color:var(--lg-edge)!important;box-shadow:var(--lg-rim)!important;
+ -webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter)
+}
+:root[data-liquid86] :is(.nav,dialog,.ht-pull-refresh,#undoBanner){
+ --lg-fill:var(--lg-veil);--lg-filter:blur(28px) saturate(120%)
+}
+:root[data-liquid86] .nav .nav-pill,:root[data-liquid86] .opts84 button[aria-pressed=true]{
+ background:var(--lg-ray),var(--lg-active);box-shadow:var(--lg-rim)
+}
+:root[data-liquid86] :is(.opts84,.swatch84,.calendar-head button,.calendar-switch button:not(.selected-control),.habit .symbol,.habit .e-btn){
+ background:var(--lg-chip);box-shadow:inset 0 1px 0 var(--lg-edge)
+}
+:root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--accent))!important}
+:root[data-liquid86][data-card84=wash] .habit.habit{
+ background:var(--lg-ray),linear-gradient(color-mix(in srgb,var(--habit-color,var(--accent)) 14%,transparent) 0 100%),rgb(var(--lg-base) / var(--lg-fill))!important
+}
+:root[data-liquid86] :is(.nav,.card,dialog) .hint{color:color-mix(in srgb,var(--ink) 80%,transparent)}
+/* Avoid per-row blur in long lists. */
+:root[data-liquid86]:is([data-speed86=balanced],[data-speed86=eco]) :is(.habit,[data-sort-card]){
+ --lg-fill:.55;--lg-filter:none;box-shadow:inset 0 1px 0 var(--lg-edge)!important
+}
+:root[data-liquid86][data-speed86=eco] :is(.card,.nav){
+ --lg-fill:.57;background:var(--lg-ray),rgb(var(--lg-base) / var(--lg-fill))!important;
+ box-shadow:inset 0 1px 0 var(--lg-top),inset 0 0 0 1px var(--lg-edge)!important
+}
+:root[data-liquid86][data-speed86=eco] .nav{--lg-fill:.76}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ :root[data-liquid86] :is(.nav,.card,dialog,.ht-pull-refresh,#undoBanner,.lens-sample86){--lg-fill:.93}
+}
+@media(prefers-reduced-transparency:reduce){
+ :root[data-liquid86] :is(.card,.nav,dialog,.ht-pull-refresh,.lens-sample86),:root[data-liquid86] #undoBanner{--lg-fill:1!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+/* The glass finish and the palette are separate choices. */
+:root[data-liquid86][data-adapt86]:is([data-resolved-theme], [data-holiday]){--lg-base:var(--studio-tint)}
+:root[data-liquid86] .card.habit{--lg-top:#ffffff29;--lg-edge:#ffffff1c;--lg-ray:linear-gradient(132deg,#ffffff12,transparent 65%)}
+:root[data-liquid86][data-resolved-theme=light][data-holiday=off] .card.habit{--lg-edge:#ffffffa0;--lg-top:#fffc}
+:root[data-background-pattern=studio][data-holiday=off] body:not(.wall84){background:var(--studio-wall);background-attachment:fixed;background-color:var(--wall-b)}
+:root[data-pack86][data-holiday=off]:not([data-liquid86]) :is(.card:not(.habit),dialog,.nav){
+ background:var(--studio-finish),var(--studio-surface)!important;border-color:color-mix(in srgb,var(--studio-tone) 38%,transparent);
+ box-shadow:0 5px 18px #0001,inset 0 1px 0 #ffffff21
+}
+:root[data-pack86][data-holiday=off]:not([data-liquid86]) :is(.habit .symbol,.calendar-head button,.opts84,.nav button.active){
+ background:color-mix(in srgb,var(--studio-tone) 17%,var(--studio-surface))
+}
+:root[data-pack86][data-holiday=off]:not([data-liquid86]) .nav .nav-pill{background:color-mix(in srgb,var(--studio-tone) 21%,var(--studio-surface))}
+:root[data-pack86][data-holiday=off]:not([data-liquid86]) .nav button.active{background:color-mix(in srgb,var(--studio-tone) 13%,transparent)}
+:root[data-pack86]:not([data-liquid86]) :is(.opts84 button[aria-pressed=true],.nav button.active){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--studio-tone) 45%,transparent)}
+.personal84 .glassModes86{grid-column:1/-1;display:grid;gap:14px;align-items:center;grid-template-columns:minmax(0,1fr)}
+.glassModes86 .opts84{grid-column:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.glassModes86 .opts84 button{padding:6px 1px;font-size:clamp(11px,3vw,14px);min-height:39px;overflow-wrap:anywhere}
+.gallery86{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.stage86{display:grid;justify-items:center;text-align:center;gap:11px;min-width:0}
+.stage86 .opts84{width:100%;max-width:330px;display:flex}
+.stage86 .opts84 button{flex:1;min-height:38px}
+.stage86 small{color:var(--muted)}
+.stage86 .appearance-preview-button{margin:0;width:100%;max-width:330px}
+.tiles86{display:grid;gap:16px 12px;grid-template-columns:repeat(auto-fit,minmax(min(134px,46%),1fr))}
+.tiles86 button{display:grid;align-content:start;gap:7px;font-weight:600;font-size:14px;text-align:left;min-width:0;padding:0;background:none;position:relative;color:var(--ink)}
+.tile86{border-radius:16px;aspect-ratio:1.75;display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:inset 0 0 0 1px #9994}
+.tile86 b{font-size:24px;letter-spacing:-1px}
+.tile86 i,.tile86 em{width:17px;height:17px;border-radius:50%;background:var(--tile-tone)}
+.tile86 em{background:transparent;border:2px solid var(--tile-tone)}
+.tiles86 button[aria-pressed=true] .tile86{outline:2px solid var(--accent-readable);outline-offset:3px}
+.tiles86 button[aria-pressed=true]:after{content:'✓';position:absolute;right:7px;top:7px;color:white;background:#101013d9;border:1px solid #fff8;width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
+.scene86{background:var(--scene86);box-shadow:inset 0 0 0 1px #9995,0 8px 22px #0002;padding:14px;border-radius:22px;display:grid;gap:10px;text-align:left;font-size:13px;align-content:center;max-width:100%;width:246px}
+.scene86.wide{width:100%;grid-template-columns:8% 34% minmax(0,1fr);align-items:start;padding:12px;gap:7px;font-size:clamp(10px,2.6vw,13px);min-height:210px}
+.scene86 :is(.meter86,.line86,.rail86){border-radius:12px;background:var(--pattern86),var(--face86);display:flex;align-items:center;padding:10px;gap:7px;min-width:0}
+.scene86 .rail86{justify-content:space-evenly;color:var(--ink);order:3;padding:6px}
+.wide .rail86{flex-direction:column;order:0;align-self:stretch}
+.scene86 .meter86{font-weight:600}
+.wide .meter86{flex-direction:column;text-align:center;padding:13px 3px;margin-top:23px}
+.meter86 b{display:grid;place-items:center;border-radius:50%;width:44px;height:44px;flex:none;font-size:12px;background:radial-gradient(closest-side,var(--face86) 82%,transparent 84%),conic-gradient(var(--trim86) 75%,#9994 0)}
+.list86{display:grid;gap:6px}
+.list86 strong{line-height:17px;color:var(--ink)}
+.line86 b{margin-left:auto;color:var(--ink)}
+.line86 i{font-style:normal}
+.wide .line86{padding:9px 6px;gap:4px}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){
+ :root[data-desktop-layout=auto] .personal84 .glassModes86{grid-template-columns:1fr minmax(320px,45%)}
+ :root[data-desktop-layout=auto] .gallery86{grid-template-columns:minmax(330px,40%) minmax(0,1fr);gap:32px}
+ :root[data-desktop-layout=auto] .stage86{position:sticky;top:24px}
+}
+@media(max-width:380px){.personal84 .glassModes86{padding:12px}.glassModes86 .opts84 button{font-size:11px}.wide .line86 i{display:none}}
+
+:root[data-pack86][data-holiday=off]:not([data-liquid86]):not([data-card84=wash]) .habit{background:var(--studio-finish),var(--studio-surface)!important}
+
+:root[data-liquid86] .actual86 :is(.meter86,.line86,.rail86){background:var(--lg-ray),rgb(var(--lg-base) / .82)}
+:root[data-resolved-theme=dark] .tiles86 button>span:last-child,.stage86>strong,.scene86 .list86 strong{padding:4px 7px;justify-self:start;border-radius:9px;background:color-mix(in srgb,var(--bg) 62%,transparent);line-height:1.25}
+.stage86>strong{justify-self:center}
+.tiles86 button{gap:5px}
+.tiles86 .tile86{transition:transform .16s ease}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.tiles86 button:hover .tile86{transform:translateY(-2px)}}
+/* Keep habit accents independent of the glass rim. */
+:root[data-card84=line] :is(.card.habit,.card.break-card){border-inline-start:4px solid var(--habit-color,var(--accent))!important}
+:root[data-card84=square] .card.break-card{border-radius:8px!important}
+.stack86,.inside86{display:grid;gap:14px;min-width:0}
+.personal84 .more86{gap:0;padding-block:5px}
+.fold86{min-width:0}
+.fold86+.fold86{border-top:1px solid var(--line)}
+.fold86 summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;font-weight:600;list-style:none}
+.fold86 summary::-webkit-details-marker{display:none}
+.fold86 summary span{display:flex;color:var(--muted)}
+.fold86 summary svg{width:17px;height:17px}
+.fold86[open] summary span{transform:rotate(90deg)}
+.inside86{padding:4px 0 14px;grid-template-columns:minmax(0,1fr)}
+.inside86 .card{padding:10px}
+.personal84 .simple86,.simple86>*{min-width:0}
+.simple86 .settings-group{margin:0}
+.simple86 .group84>.fold86{border-top:1px solid var(--line)}
+.opts84.nav84{grid-template-columns:1fr 1.42fr 1fr}
+.nav84 button{padding-inline:2px;font-size:clamp(12px,3.2vw,15px)}
+.personal84.simple86 .glassModes86{grid-template-columns:minmax(0,1fr)}
+/* Fading a common ancestor also cuts off backdrop sampling during a tab change. */
+:root[data-liquid86] #view:is(.tab-enter,.section-enter){animation:none!important;opacity:1}
+:root[data-liquid86][data-resolved-theme=dark] .card.habit{--lg-ray:linear-gradient(128deg,#fff3,#ffffff10 62%,#ffffff18);--lg-edge:#fff3;--lg-top:#fff6}
+:root[data-liquid86][data-resolved-theme=dark]{--muted:#ebebeff0}
+:root[data-liquid86][data-holiday] :is(.appearance-segments,.opts84){background:var(--lg-chip);box-shadow:inset 0 1px 1px var(--lg-edge)}
+:root[data-liquid86][data-holiday] .nav button.active{background:transparent;box-shadow:none}
+:root[data-liquid86][data-holiday] .nav .nav-pill{background:var(--lg-ray),var(--lg-active);box-shadow:var(--lg-rim)}
+:root[data-liquid86][data-resolved-theme=light]:is([data-speed86=eco],[data-speed86=balanced]) :is(.card,.nav){--lg-fill:.83}
+.editions86{display:grid;gap:16px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.editions86>*{min-width:0}
+.editions86>.card,.editions86>div>.card:first-child{margin-top:0}
+.editions86 h2{font-size:20px;margin:15px 0 3px}
+.editions86 small{display:block;color:var(--muted);line-height:1.4}
+.editionHint86{margin-bottom:14px;background:var(--card);color:var(--ink);font-weight:600;padding:13px;width:100%}
+.trim86,:root[data-carbon86]{
+ --weave86:repeating-linear-gradient(125deg,#ffffff09 0 1px,transparent 1px 3px),repeating-conic-gradient(from 45deg,#101113 0 25%,#212326 0 50%) 0 0/10px 10px
+}
+.trim86{border-radius:16px;background:linear-gradient(116deg,#050506aa,#ffffff19 42%,#09090ab0 80%),var(--weave86);color:#d5d7d9;box-shadow:inset 0 1px 0 #fff4;padding:12px}
+.trim86 svg{display:block;width:100%;height:96px}
+:root[data-carbon86][data-holiday=off] body{background:radial-gradient(ellipse at 75% 0%,#ffffff12,#050506a8 65%),var(--weave86)!important;background-color:#111!important}
+:root[data-carbon86][data-holiday=off]{--card:#1c1d20;--bg:#0d0e10;--line:#ffffff20;--muted:#bcbec3;--ink:#f7f7f8;--accent:#e1e3e6!important;--accent-ink:#101113!important;--studio-tone:#c1c3c6}
+:root[data-carbon86][data-holiday=off] :is(.card,.nav,dialog,.ht-pull-refresh){
+ background:linear-gradient(118deg,#ffffff0d,transparent 38%,#0002),#191a1cee!important;
+ border:1px solid #fff2;border-top-color:#ffffff45;box-shadow:0 5px 15px #0003,inset 0 1px 2px #fff1
+}
+:root[data-carbon86][data-holiday=off] :is(.settings-icon,.symbol,.habit .emoji,.pref-switch){filter:grayscale(1)}
+:root[data-carbon86][data-holiday=off] :is([data-habit-card],[data-sort-card]){
+ --habit-color:#d4d6da!important;--habit-ink:#111!important;--habit-readable:#eee!important
+}
+:root[data-carbon86][data-holiday=off] :is(.nav-pill,.opts84 button[aria-pressed=true]){background:linear-gradient(115deg,#464749,#2d2e31);box-shadow:inset 0 1px 0 #ffffff59}
+:root[data-carbon86][data-holiday=off] .habit .name b{letter-spacing:-.02em}
+/* Limit economy blur to the settings surface and navigation. */
+@media not all and (prefers-reduced-transparency:reduce){
+ :root[data-liquid86][data-speed86=eco] :is(.settings-page .card:not(.card .card),.nav){
+  -webkit-backdrop-filter:blur(10px) saturate(115%)!important;
+  backdrop-filter:blur(10px) saturate(115%)!important;
+ }
+ :root[data-liquid86][data-resolved-theme=dark][data-speed86=eco] .settings-page .card{--lg-fill:.41}
+}
+:root[data-carbon86][data-holiday=off] .settings-page .card{border-top-color:#ffffff48}
