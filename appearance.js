@@ -48,7 +48,7 @@ function readableAccent(c,dark){const bg=dark?'#393939':'#ffffff',base=luminance
 function presetAccent(id,dark){const set=sets84.find(x=>x[0]===prefs.paletteStyle);if(set&&id!=='white'){const i=['red','orange','yellow','green','cyan','blue','purple'].indexOf(id);if(i>=0)return dark?set[3][i]:mixHex(set[3][i],'#111827',.38)}if(id==='white')return dark?'#ffffff':'#45454c';return (prefs.paletteStyle==='vivid'?vividColors[id]:prefs.paletteStyle==='pastel'?pastelColors[id]:null)||palette[id][dark?2:1]}
 function rainbowAccent(dark=true){return `conic-gradient(${['red','orange','yellow','green','cyan','blue','purple','red'].map(k=>presetAccent(k,dark)).join(',')})`}
 function applyThemePack(dark){const root=document.documentElement;root.dataset.themePack=prefs.themePack;root.dataset.paletteStyle=prefs.paletteStyle;for(const k of ['red','yellow','green','cyan','blue','purple'])root.style.setProperty('--multi-'+k,presetAccent(k,dark));applyTabAccent(dark);glassTint86()}
-function applyTabAccent(dark=document.documentElement.dataset.resolvedTheme==='dark'){const r=document.documentElement,active=r.dataset.activeTab||'today';const c=prefs.accent==='custom'?prefs.customAccent:prefs.accent==='multi'?(active==='stats'?(dark?'#e6e6ea':'#45454c'):presetAccent(active==='habits'?'green':active==='settings'?'cyan':'blue',dark)):presetAccent(prefs.accent,dark);r.style.setProperty('--accent',c);r.style.setProperty('--accent-ink',contrastInk(c));r.style.setProperty('--accent-readable',readableAccent(c,dark));r.style.setProperty('--accent-selected',c);for(const k of ['blue','green','cyan'])r.style.setProperty('--multi-readable-'+k,readableAccent(presetAccent(k,dark),dark))}
+function applyTabAccent(dark=document.documentElement.dataset.resolvedTheme==='dark'){const r=document.documentElement,active=r.dataset.activeTab||'today';const c=prefs.carbon86?'#e2e5e9':prefs.accent==='custom'?prefs.customAccent:prefs.accent==='multi'?(active==='stats'?(dark?'#e6e6ea':'#45454c'):presetAccent(active==='habits'?'green':active==='settings'?'cyan':'blue',dark)):presetAccent(prefs.accent,dark);r.style.setProperty('--accent',c);r.style.setProperty('--accent-ink',contrastInk(c));r.style.setProperty('--accent-readable',readableAccent(c,dark));r.style.setProperty('--accent-selected',c);for(const k of ['blue','green','cyan'])r.style.setProperty('--multi-readable-'+k,readableAccent(presetAccent(k,dark),dark))}
 function appearanceSegments(key,values){return `<div class="appearance-segments" role="group">${values.map(([id,n])=>`<button type="button" data-${key}="${id}" aria-pressed="${prefs[key==='appearance-mode'?'theme':key==='appearance-detail'?'interfaceStyle':'paletteStyle']===id}">${t(n)}</button>`).join('')}</div>`}
 function appearanceRow(id,ic,title,desc,value,color,extra=''){return `<button type="button" class="settings-row appearance-row" ${extra||`data-settings-section="${id}"`}><span class="settings-icon" style="--section-color:${color}">${icon(ic)}</span><span class="settings-text"><b>${t(title)}</b><small>${t(desc)}</small></span><span class="appearance-value">${value}</span><span class="settings-chevron">${icon('chevron')}</span></button>`}
 function backgroundGradient(p,dark){if(p.art)return art86(p,dark);const a=dark?p.darkA:p.lightA,b=dark?p.darkB:p.lightB;let g=`radial-gradient(ellipse at 98% 3%,${a},transparent 72%),radial-gradient(ellipse at 0% 97%,${a}88,transparent 73%),linear-gradient(${b},${b})`;if(p.pattern==='waves')g=`radial-gradient(ellipse at 90% 0%,${a},transparent 72%),repeating-linear-gradient(155deg,transparent 0 12%,${a}40 13%,transparent 27%),linear-gradient(145deg,${b},${a}aa)`;if(p.pattern==='stars')g=`radial-gradient(circle at 4px 5px,#ffffff88 .65px,transparent 1px) 0 0/13px 17px,radial-gradient(ellipse at 60% 0%,${a},${b} 80%)`;return g}
@@ -143,7 +143,7 @@ function glassTint86(){
  const tint=mixHex(dark?'#161616':'#ffffff',source,dark ? .31 : .21)
  root.style.setProperty('--studio-tint',tint.slice(1).match(/../g).map(v=>parseInt(v,16)).join(' '))
  root.toggleAttribute('data-adapt86',prefs.liquid86&&prefs.adapt86)
- root.toggleAttribute('data-pack86',!!x.style)
+ root.toggleAttribute('data-pack86',!!x.style&&!prefs.carbon86)
  root.style.setProperty('--studio-tone',x.tone)
  root.style.setProperty('--studio-surface',dark?x.dark:x.light)
  root.style.setProperty('--studio-finish',finish86(x))
@@ -186,8 +186,8 @@ function resetAppearance(){if(!confirm(t('Скинути лише оформле
 
 
 // Personalization • v0.8.4
-Object.assign(dict,{'Персоналізація':'Personalization','Стиль, екран і різдвяна тема':'Style, screen and Christmas theme','Узбережжя':'Coast','Орхідея':'Orchid','Осінь':'Autumn','Дата вгорі':'Date in header','Фото біля назви':'Photo beside title'})
-const personalRow84=['personal84','Персоналізація','Стиль, екран і різдвяна тема','palette','#7954dd']
+Object.assign(dict,{'Персоналізація':'Personalization','Стиль, картки й особливі видання':'Style, cards and special editions','Узбережжя':'Coast','Орхідея':'Orchid','Осінь':'Autumn','Дата вгорі':'Date in header','Фото біля назви':'Photo beside title'})
+const personalRow84=['personal84','Персоналізація','Стиль, картки й особливі видання','palette','#7954dd']
 const sets84=[
  ['coast','Coast','Узбережжя',['#ff726e','#ffad5b','#ffe287','#42db9c','#36d5ce','#419dff','#8682ff']],
  ['orchid','Orchid','Орхідея',['#fa5787','#ff97a4','#ffd8a3','#84dabc','#90c7ff','#9b91ff','#de85ff']],
@@ -197,9 +197,9 @@ function avatarMarkup84(){return '<img class="photo84" alt="" src="'+prefs.avata
 function paint84(){
  const r=document.documentElement,b=document.body,h=document.querySelector('main>.header h1')
  r.dataset.card84=prefs.card84
- r.toggleAttribute('data-liquid86',prefs.liquid86===true)
+ r.toggleAttribute('data-liquid86',prefs.liquid86===true&&!prefs.carbon86)
  r.toggleAttribute('data-nodate84',!prefs.date84)
- const wall=prefs.wall84&&!prefs.holiday?prefs.wall84:''
+ const wall=prefs.wall84&&!prefs.holiday&&!prefs.carbon86?prefs.wall84:''
  if(b._wall84!==wall){b._wall84=wall;b.style.setProperty('--photo84',wall?'url("'+wall+'")':'none')}
  b.classList.toggle('wall84',!!wall);b.style.setProperty('--dim84',prefs.dim84+'%')
  if(h){const old=h.querySelector('.photo84'),src=tab==='today'&&prefs.portrait84&&prefs.avatar84
@@ -229,15 +229,15 @@ function personal84(){
  const opts=k=>`<div class="opts84">${choices84[k].map(([v,en,uk])=>`<button data-opt84="${k}" data-val84="${v}" aria-pressed="${prefs[k]===v}">${L(en,uk)}</button>`).join('')}</div>`
  const photo=photoControls84
  const pack=themePacks.find(x=>x.id===prefs.themePack)||themePacks[0],p=backgroundPresets.find(x=>x.id===prefs.background)||backgroundPresets[0],dark=document.documentElement.dataset.resolvedTheme==='dark'
- const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Cards & Today','Картки й день'],['winter','Christmas','Різдво']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
- if(personalTab84==='winter')return nav+holidaySettings()
+ const nav=`<div class="opts84 nav84" role="group" aria-label="${t('Персоналізація')}">${[['style','Style','Стиль'],['screen','Cards & Today','Картки й день'],['winter','Editions','Видання']].map(([key,en,uk])=>`<button data-page84="${key}" aria-pressed="${personalTab84===key}">${L(en,uk)}</button>`).join('')}</div>`
+ if(personalTab84==='winter')return nav+editions86()
  if(personalTab84==='screen')return nav+`<div class="personal84">
  ${group(L('Habit cards','Картки звичок'),`<div class="card habit sample84" style="--habit-color:${presetAccent('blue',true)}"><span>📖</span><div><b>${L('Reading','Читання')}</b>${prefs.showDescriptions?'<small>'+L('10 pages','10 сторінок')+'</small>':''}${prefs.showStreaks?'<small>'+L('Streak · 5','Серія · 5')+'</small>':''}</div><i>✓</i></div>${opts('card84')}<b>${L('Density','Щільність')}</b>${opts('density')}${prefToggle('showDescriptions','Показувати описи звичок')}${prefToggle('showStreaks','Показувати серії')}`)}
  ${group(L('Today','Сьогодні'),[['date84','Дата вгорі'],['portrait84','Фото біля назви'],['showProgress','Показувати прогрес дня'],['showCalendar','Показувати календар'],['hideCompleted','Приховувати виконані сьогодні']].filter(([k])=>k!=='portrait84'||prefs.avatar84).map(([k,n])=>prefToggle(k,n)).join('')+`<button data-preview-appearance="yes" class="primary">${L('View Today','Переглянути «Сьогодні»')}</button>`)}
  ${group(L('Computer','Комп’ютер'),prefSelect('desktopLayout','Макет на комп’ютері',[['auto','Автоматична'],['mobile','Мобільний']]))}
  </div>`
  const fold=(key,label,content)=>`<details class="fold86" data-fold86="${key}" ${folds86.has(key)?'open':''}><summary>${label}<span aria-hidden="true">${icon('chevron')}</span></summary><div class="inside86">${content}</div></details>`
- return nav+`<div class="personal84 simple86">
+ return nav+(prefs.carbon86||prefs.holiday?`<button class="editionHint86" data-page84="winter">${prefs.carbon86?'Carbon':'Christmas'} Edition · ${L('Manage edition','Керувати виданням')} ›</button>`:'')+`<div class="personal84 simple86">
  <section class="card group84">
  <h2>${L('Appearance','Вигляд')}</h2>
  ${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}
@@ -280,7 +280,7 @@ document.addEventListener('click',e=>{
  if(d.pick84||d.remove84)photoAction84(d)
 
  if(d.reset84&&confirm(ct('Reset theme, Christmas, cards, colors, wallpaper and Today? Your avatar and habits stay.','Скинути тему, різдвяний декор, картки, кольори, фон і вигляд «Сьогодні»? Аватарка й звички залишаться.'))){
- const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','holiday','winterBackground','snow','winterDecor','card84','liquid86','adapt86','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
+ const def=defaultPrefs();change84(Object.fromEntries(['theme','themePack','interfaceStyle','visualStyle','customAccent','background','carbon86','holiday','winterBackground','snow','winterDecor','card84','liquid86','adapt86','date84','portrait84','density','wall84','dim84','accent','paletteStyle','showProgress','showCalendar','showDescriptions','showStreaks','hideCompleted'].map(k=>[k,def[k]])))}
 })
 document.addEventListener('change',e=>{const k=e.target.dataset.pref;if(['date84','portrait84'].includes(k))change84({[k]:e.target.checked})},true)
 function photoAction84(d){
