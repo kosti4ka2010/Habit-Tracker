@@ -23,8 +23,7 @@ main{padding-bottom:calc(var(--nav-height) + env(safe-area-inset-bottom) + 20px)
 @keyframes complete-pop{from{transform:scale(.90)}65%{transform:scale(1.08)}to{transform:scale(1)}}
 @keyframes page-in{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 #view.tab-enter{animation:page-in .20s ease-out both}
-@keyframes dialog-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
-dialog[open]{animation:dialog-in .22s ease-out both}dialog::backdrop{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+dialog::backdrop{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .icon-mode{display:flex;gap:6px;margin:6px 0 10px}.icon-mode button{flex:1;border:1px solid var(--line);font-size:14px;padding:10px}.icon-mode .selected-control{border-color:transparent}.icon-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.icon-picker button{min-height:44px;padding:7px;background:var(--bg);border:1px solid transparent;font-size:23px}.icon-picker button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.icon-picker svg{width:24px;height:24px;color:var(--accent)}.icon-preview{display:flex;align-items:center;gap:10px;margin:8px 0}.icon-preview .symbol{flex-shrink:0}.icon-preview .hint{margin:0}.emoji-input{font-family:-apple-system,BlinkMacSystemFont,Apple Color Emoji,Segoe UI Emoji,sans-serif}.icon-choice[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -123,20 +122,7 @@ button:active{transform:scale(.975)}
 :root[data-motion=full] button:active{transform:scale(.955)}
 :root[data-motion=full] .nav button:active{transform:none}
 #view.tab-enter{animation:motion-page-in var(--motion-page) var(--motion-ease) both}
-#view.section-enter{animation:motion-section-in var(--motion-page) var(--motion-ease) both}
 @keyframes motion-page-in{from{opacity:.62}to{opacity:1}}
-@keyframes motion-section-in{from{opacity:.62}to{opacity:1}}
-dialog[open]{animation:motion-dialog-in var(--motion-dialog) var(--motion-ease) both}
-dialog[open]::backdrop{animation:motion-backdrop-in var(--motion-dialog) ease both}
-@keyframes motion-dialog-in{from{opacity:0;transform:scale(.992)}to{opacity:1;transform:none}}
-@keyframes motion-backdrop-in{from{opacity:0}to{opacity:1}}
-/* Modern browsers can keep the dialog in the top layer during the exit transition. */
-@supports (transition-behavior:allow-discrete) and (overlay:auto){
- dialog{opacity:0;transform:scale(.992);transition:opacity 180ms ease,transform 200ms var(--motion-ease),display 200ms allow-discrete,overlay 200ms allow-discrete}
- dialog[open]{opacity:1;transform:none}
- dialog::backdrop{opacity:0;transition:opacity 220ms ease,display 250ms allow-discrete,overlay 250ms allow-discrete}
- dialog[open]::backdrop{opacity:1}
-}
 .ring{transition:--progress var(--motion-progress) var(--motion-ease)}
 .bar i{transition:width var(--motion-progress) var(--motion-ease)}
 .mark.just-completed{animation:motion-done var(--motion-complete) var(--motion-ease) both}
@@ -1130,8 +1116,37 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 #empty87{text-align:center;color:var(--muted);padding:20px 0}
 .date87{display:flex;flex-wrap:wrap;min-width:0;justify-content:center;align-items:center;gap:4px 8px}
 .calendar-head .date87 button{font-size:13px;color:var(--accent-readable,var(--ink));padding:5px 10px;min-height:36px;border-radius:18px;font-weight:600}
-#view.drag87{transform:translate3d(var(--offset87,0),0,0);animation:none!important;user-select:none;pointer-events:none}
-.edge87{display:none;position:fixed;left:9px;z-index:9;transform:translateY(-50%);width:38px;height:38px;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:50%;pointer-events:none;box-shadow:0 3px 14px #0002}
-.edge87 svg{width:22px;height:22px}
-.edge87.visible87{display:grid}
-.edge87.ready87{background:var(--accent);color:var(--accent-ink)}
+
+
+/* No motion while tracking a finger. Animate only the committed destination. */
+@media(prefers-reduced-motion:no-preference){
+ :root[data-windows87=on]:not([data-motion=reduced]) #view.section-enter>.settings-page{
+  transform-origin:50% 20vh;
+  animation:open87 165ms cubic-bezier(.2,.75,.3,1)
+ }
+ :root[data-windows87=on][data-return87=yes]:not([data-motion=reduced]) #view.section-enter>.settings-page{
+  animation:back87 145ms ease-out
+ }
+ @keyframes open87{from{transform:scale(.987)}to{transform:none}}
+ @keyframes back87{from{transform:scale(1.01)}to{transform:none}}
+ :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{animation:window87 170ms ease-out}
+ @keyframes window87{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:none}}
+ @supports (transition-behavior:allow-discrete){
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog{
+   opacity:0;transform:scale(.965);
+   transition:opacity 130ms ease-in,transform 130ms ease-in,display 130ms allow-discrete,overlay 130ms allow-discrete
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{
+   animation:none;opacity:1;transform:none;
+   transition:opacity 150ms ease-out,transform 175ms cubic-bezier(.2,.75,.3,1)
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog::backdrop{
+   opacity:0;transition:opacity 130ms ease,display 130ms allow-discrete,overlay 130ms allow-discrete
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]::backdrop{opacity:1}
+  @starting-style{
+   :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{opacity:0;transform:scale(.965)}
+   :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]::backdrop{opacity:0}
+  }
+ }
+}
