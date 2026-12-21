@@ -1165,3 +1165,39 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 @supports(height:100dvh){#systemDialog,#editor{max-height:calc(100dvh - 36px);scroll-padding-block:40px 90px}}
 
 .columns85>.pinned87{grid-column:1/-1}
+
+/* Settings controls use the material of the current surface. */
+.settings-detail{--well87:color-mix(in srgb,var(--ink) 7%,transparent);--rim87:color-mix(in srgb,var(--ink) 14%,transparent)}
+:root[data-liquid86] .settings-detail{--well87:var(--lg-chip);--rim87:var(--lg-edge)}
+.settings-detail :is(.card select,.card button.settings-action:not(.primary):not(.danger),.card button.app-icon-row,.reset87){
+ background:var(--well87);border:1px solid var(--rim87);color:var(--ink);border-radius:14px;min-height:44px;
+ box-shadow:inset 0 1px 0 #ffffff0d;
+}
+.settings-detail select option{background:var(--card);color:var(--ink)}
+.settings-detail .card select{padding:9px 12px;font-size:16px;max-width:100%}
+.settings-detail .card button[data-preview-launch]{font-weight:600;margin:0 0 12px}
+.settings-detail .win87{border-top:1px solid var(--rim87);padding-top:14px}
+.settings-detail .win87+.hint{margin-bottom:0}
+.settings-detail .pref-toggle{min-height:46px;gap:12px}
+.settings-detail .pref-toggle .pref-switch{flex-shrink:0}
+.settings-detail .edition87{display:flex;flex-direction:column;align-self:stretch;margin:0;min-width:0;padding:14px}
+.edition87 .art87{border-radius:16px;overflow:hidden;aspect-ratio:2.5;width:100%;padding:0;display:grid;place-items:center;position:relative}
+.edition87 .trim86 svg{width:100%;height:100%;position:absolute;inset:0}
+.edition87 .winter87 img{width:100%;height:100%;object-fit:cover;object-position:50% 70%;position:absolute;inset:0}
+.edition87 h2{margin:14px 3px 4px}
+.edition87 small{margin:0 3px 12px;font-size:14px}
+.edition87 .pref-toggle{margin:auto 3px 0;padding:12px 0 0;border-top:1px solid var(--rim87)}
+.edition87.active87{outline:2px solid var(--accent-readable,var(--ink));outline-offset:-2px}
+@media(max-width:580px){
+ .settings-detail .edition87{padding:12px}
+ .edition87 .art87{aspect-ratio:2.65}
+ .settings-detail .pref-field label{font-weight:600}
+}
+@media(pointer:coarse){
+ dialog:is(#editor,#systemDialog) :is(input,textarea,select){font-size:16px;scroll-margin-block:16px}
+ dialog:is(#editor,#systemDialog)[data-keyboard87]{position:fixed;inset:var(--top87) 0 auto;margin:0 auto;max-height:var(--room87);overflow-anchor:none}
+}
+:root:is([data-speed86=balanced],[data-speed86=eco]) .manage-list [data-sort-card]:not(:focus-within){contain-intrinsic-block-size:auto 58px}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){
+ :root[data-desktop-layout=auto]:is([data-speed86=balanced],[data-speed86=eco]) .today-habits .counted-habit:not(:focus-within){contain-intrinsic-block-size:auto 82px}
+}
