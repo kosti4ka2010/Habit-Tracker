@@ -1201,3 +1201,16 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 @media(min-width:1000px) and (hover:hover) and (pointer:fine){
  :root[data-desktop-layout=auto]:is([data-speed86=balanced],[data-speed86=eco]) .today-habits .counted-habit:not(:focus-within){contain-intrinsic-block-size:auto 82px}
 }
+
+.tools88{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tools88 :is(button,select),#batch88 select{background:color-mix(in srgb,currentColor 9%,transparent);color:var(--text);border:1px solid var(--line);border-radius:14px;min-height:44px;padding:8px 12px;font-weight:600;min-width:0}
+.tools88 button{flex:1;font-size:14px}.tools88 select{flex:2 1 200px}
+.tag88{display:flex;align-items:center;gap:5px;margin:4px 0;font-size:12px;opacity:.9}
+.tag88 i{height:9px;width:9px;border-radius:50%;flex:none}
+.quick87 button.remove88{color:#ff676b;background:rgba(224,38,50,.12);text-align:center;font-weight:600}
+:root[data-theme=light] .quick87 button.remove88{color:#b11624}
+#batch88 label{display:flex;align-items:center;gap:10px;min-height:42px;overflow-wrap:anywhere;margin:0}
+#batch88 input[type=checkbox]{appearance:auto;width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+.pick88{overflow:auto;max-height:32dvh;border-block:1px solid var(--line);overscroll-behavior:contain}
+#batch88 select{width:100%;margin-bottom:8px}
+#batch88 [hidden]{display:none}
