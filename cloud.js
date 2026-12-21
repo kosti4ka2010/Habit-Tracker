@@ -436,6 +436,7 @@ function bindCloudPullRefresh(){
  },{passive:true});
  main.addEventListener('touchmove',e=>{
   const g=gesture;if(!g||running)return;
+  if(e.defaultPrevented){cancel();return}
   const p=e.touches[0];
   if(e.touches.length!==1||p.identifier!==g.id||!e.cancelable){cancel();return}
   const dx=p.clientX-g.x,dy=p.clientY-g.y;

@@ -20,7 +20,13 @@ const htClone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 function htMerge(base,local,remote){
  const conflicts=[];
  function choose(b,l,r,path){if(htEqual(l,r))return htClone(l);if(htEqual(l,b))return htClone(r);if(htEqual(r,b))return htClone(l);conflicts.push(path);return htClone(l)}
- function map(b,l,r,path){const out=Object.create(null);for(const k of htKeys(b,l,r)){const x=choose(b?.[k],l?.[k],r?.[k],path+'/'+k);if(x!==undefined)out[k]=x}return out}
+ function map(b,l,r,path){const out=Object.create(null);for(const k of htKeys(b,l,r)){if(path==='preferences'&&k==='pins87'){
+   const ids=a=>new Set(Array.isArray(a)?a.filter(x=>typeof x==='string'):[])
+   const baseIds=ids(b?.[k]),left=ids(l?.[k]??b?.[k]),right=ids(r?.[k]??b?.[k])
+   out[k]=[...new Set([...left,...right])].filter(id=>!baseIds.has(id)||left.has(id)&&right.has(id)).sort()
+   continue
+  }
+  const x=choose(b?.[k],l?.[k],r?.[k],path+'/'+k);if(x!==undefined)out[k]=x}return out}
 
  // Preserve the common order and constrain insertions by their neighbours.
  // For concurrent inserts at the same gap both clients sort by stable ID.

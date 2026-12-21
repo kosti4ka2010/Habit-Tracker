@@ -23,8 +23,7 @@ main{padding-bottom:calc(var(--nav-height) + env(safe-area-inset-bottom) + 20px)
 @keyframes complete-pop{from{transform:scale(.90)}65%{transform:scale(1.08)}to{transform:scale(1)}}
 @keyframes page-in{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 #view.tab-enter{animation:page-in .20s ease-out both}
-@keyframes dialog-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
-dialog[open]{animation:dialog-in .22s ease-out both}dialog::backdrop{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+dialog::backdrop{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .icon-mode{display:flex;gap:6px;margin:6px 0 10px}.icon-mode button{flex:1;border:1px solid var(--line);font-size:14px;padding:10px}.icon-mode .selected-control{border-color:transparent}.icon-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.icon-picker button{min-height:44px;padding:7px;background:var(--bg);border:1px solid transparent;font-size:23px}.icon-picker button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.icon-picker svg{width:24px;height:24px;color:var(--accent)}.icon-preview{display:flex;align-items:center;gap:10px;margin:8px 0}.icon-preview .symbol{flex-shrink:0}.icon-preview .hint{margin:0}.emoji-input{font-family:-apple-system,BlinkMacSystemFont,Apple Color Emoji,Segoe UI Emoji,sans-serif}.icon-choice[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -123,20 +122,7 @@ button:active{transform:scale(.975)}
 :root[data-motion=full] button:active{transform:scale(.955)}
 :root[data-motion=full] .nav button:active{transform:none}
 #view.tab-enter{animation:motion-page-in var(--motion-page) var(--motion-ease) both}
-#view.section-enter{animation:motion-section-in var(--motion-page) var(--motion-ease) both}
 @keyframes motion-page-in{from{opacity:.62}to{opacity:1}}
-@keyframes motion-section-in{from{opacity:.62}to{opacity:1}}
-dialog[open]{animation:motion-dialog-in var(--motion-dialog) var(--motion-ease) both}
-dialog[open]::backdrop{animation:motion-backdrop-in var(--motion-dialog) ease both}
-@keyframes motion-dialog-in{from{opacity:0;transform:scale(.992)}to{opacity:1;transform:none}}
-@keyframes motion-backdrop-in{from{opacity:0}to{opacity:1}}
-/* Modern browsers can keep the dialog in the top layer during the exit transition. */
-@supports (transition-behavior:allow-discrete) and (overlay:auto){
- dialog{opacity:0;transform:scale(.992);transition:opacity 180ms ease,transform 200ms var(--motion-ease),display 200ms allow-discrete,overlay 200ms allow-discrete}
- dialog[open]{opacity:1;transform:none}
- dialog::backdrop{opacity:0;transition:opacity 220ms ease,display 250ms allow-discrete,overlay 250ms allow-discrete}
- dialog[open]::backdrop{opacity:1}
-}
 .ring{transition:--progress var(--motion-progress) var(--motion-ease)}
 .bar i{transition:width var(--motion-progress) var(--motion-ease)}
 .mark.just-completed{animation:motion-done var(--motion-complete) var(--motion-ease) both}
@@ -1118,3 +1104,100 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  :root[data-liquid86][data-resolved-theme=dark][data-speed86=eco] .settings-page .card{--lg-fill:.41}
 }
 :root[data-carbon86][data-holiday=off] .settings-page .card{border-top-color:#ffffff48}
+/* Touch labels are not editable. Preserve text selection for user content. */
+@media (any-pointer:coarse){
+ main,.nav,dialog,button,label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+ :is(input,textarea,[contenteditable],pre,code,[data-secret],.habit-note,.version-detail,a,.selectable87){
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
+ }
+}
+#search87{width:100%;font-size:16px;min-height:44px;padding:10px 15px;border-radius:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);margin:0 0 12px}
+.menu85 [hidden],#profile87[hidden],#empty87[hidden]{display:none!important}
+#empty87{text-align:center;color:var(--muted);padding:20px 0}
+.date87{display:flex;flex-wrap:wrap;min-width:0;justify-content:center;align-items:center;gap:4px 8px}
+.calendar-head .date87 button{font-size:13px;color:var(--accent-readable,var(--ink));padding:5px 10px;min-height:36px;border-radius:18px;font-weight:600}
+
+
+/* No motion while tracking a finger. Animate only the committed destination. */
+@media(prefers-reduced-motion:no-preference){
+ :root[data-windows87=on]:not([data-motion=reduced]) #view.section-enter>.settings-page{
+  transform-origin:50% 20vh;
+  animation:open87 165ms cubic-bezier(.2,.75,.3,1)
+ }
+ :root[data-windows87=on][data-return87=yes]:not([data-motion=reduced]) #view.section-enter>.settings-page{
+  animation:back87 145ms ease-out
+ }
+ @keyframes open87{from{transform:scale(.987)}to{transform:none}}
+ @keyframes back87{from{transform:scale(1.01)}to{transform:none}}
+ :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{animation:window87 170ms ease-out}
+ @keyframes window87{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:none}}
+ @supports (transition-behavior:allow-discrete){
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog{
+   opacity:0;transform:scale(.965);
+   transition:opacity 130ms ease-in,transform 130ms ease-in,display 130ms allow-discrete,overlay 130ms allow-discrete
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{
+   animation:none;opacity:1;transform:none;
+   transition:opacity 150ms ease-out,transform 175ms cubic-bezier(.2,.75,.3,1)
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog::backdrop{
+   opacity:0;transition:opacity 130ms ease,display 130ms allow-discrete,overlay 130ms allow-discrete
+  }
+  :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]::backdrop{opacity:1}
+  @starting-style{
+   :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]{opacity:0;transform:scale(.965)}
+   :root[data-windows87=on]:not([data-motion=reduced]) dialog[open]::backdrop{opacity:0}
+  }
+ }
+}
+.grip87{height:32px;margin:-14px auto 4px;width:min(100%,210px);display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none}
+.grip87:before{content:"";height:5px;width:42px;background:currentColor;opacity:.32;border-radius:5px}
+.grip87:active:before{opacity:.65}
+.top87{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+.quick87 .top87 button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;text-align:center;padding:9px;font-weight:600}
+.top87 svg{flex:none;width:18px;height:18px}
+.quick87 button[data-close-system]{text-align:center;color:var(--accent-readable,var(--ink))}
+.badge87{display:block;font-size:12px;color:var(--accent-readable,var(--ink));margin-top:3px}
+.manage-list .target87{outline:2px solid var(--accent);outline-offset:-2px}
+.manage-list .sort-handle{min-width:40px;touch-action:none}
+.pinned87 summary strong:before{content:"";display:inline-block;width:8px;height:8px;background:var(--accent);border-radius:50%;margin-right:8px}
+.reset87{margin-top:16px;width:100%;min-height:44px}
+@supports(height:100dvh){#systemDialog,#editor{max-height:calc(100dvh - 36px);scroll-padding-block:40px 90px}}
+
+.columns85>.pinned87{grid-column:1/-1}
+
+/* Settings controls use the material of the current surface. */
+.settings-detail{--well87:color-mix(in srgb,var(--ink) 7%,transparent);--rim87:color-mix(in srgb,var(--ink) 14%,transparent)}
+:root[data-liquid86] .settings-detail{--well87:var(--lg-chip);--rim87:var(--lg-edge)}
+.settings-detail :is(.card select,.card button.settings-action:not(.primary):not(.danger),.card button.app-icon-row,.reset87){
+ background:var(--well87);border:1px solid var(--rim87);color:var(--ink);border-radius:14px;min-height:44px;
+ box-shadow:inset 0 1px 0 #ffffff0d;
+}
+.settings-detail select option{background:var(--card);color:var(--ink)}
+.settings-detail .card select{padding:9px 12px;font-size:16px;max-width:100%}
+.settings-detail .card button[data-preview-launch]{font-weight:600;margin:0 0 12px}
+.settings-detail .win87{border-top:1px solid var(--rim87);padding-top:14px}
+.settings-detail .win87+.hint{margin-bottom:0}
+.settings-detail .pref-toggle{min-height:46px;gap:12px}
+.settings-detail .pref-toggle .pref-switch{flex-shrink:0}
+.settings-detail .edition87{display:flex;flex-direction:column;align-self:stretch;margin:0;min-width:0;padding:14px}
+.edition87 .art87{border-radius:16px;overflow:hidden;aspect-ratio:2.5;width:100%;padding:0;display:grid;place-items:center;position:relative}
+.edition87 .trim86 svg{width:100%;height:100%;position:absolute;inset:0}
+.edition87 .winter87 img{width:100%;height:100%;object-fit:cover;object-position:50% 70%;position:absolute;inset:0}
+.edition87 h2{margin:14px 3px 4px}
+.edition87 small{margin:0 3px 12px;font-size:14px}
+.edition87 .pref-toggle{margin:auto 3px 0;padding:12px 0 0;border-top:1px solid var(--rim87)}
+.edition87.active87{outline:2px solid var(--accent-readable,var(--ink));outline-offset:-2px}
+@media(max-width:580px){
+ .settings-detail .edition87{padding:12px}
+ .edition87 .art87{aspect-ratio:2.65}
+ .settings-detail .pref-field label{font-weight:600}
+}
+@media(pointer:coarse){
+ dialog:is(#editor,#systemDialog) :is(input,textarea,select){font-size:16px;scroll-margin-block:16px}
+ dialog:is(#editor,#systemDialog)[data-keyboard87]{position:fixed;inset:var(--top87) 0 auto;margin:0 auto;max-height:var(--room87);overflow-anchor:none}
+}
+:root:is([data-speed86=balanced],[data-speed86=eco]) .manage-list [data-sort-card]:not(:focus-within){contain-intrinsic-block-size:auto 58px}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){
+ :root[data-desktop-layout=auto]:is([data-speed86=balanced],[data-speed86=eco]) .today-habits .counted-habit:not(:focus-within){contain-intrinsic-block-size:auto 82px}
+}
