@@ -424,7 +424,7 @@ function enhance(){
  if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.7 Alpha 1.2</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.7 Alpha 2</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -433,16 +433,16 @@ function enhance(){
  h.classList.add('toolbar85')
  h.insertAdjacentHTML('beforeend','<div class="tools85">'+button('search',uk('Пошук  /','Find  /'),'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')+button('list',uk('Список','List'),'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',mode==='list')+button('board',uk('Колонки','Columns'),'M3 4h18v16H3zM9 4v16M15 4v16',mode==='board')+button('panel',uk('Огляд дня','Overview'),'M3 4h18v16H3zM11 4v16',!hidden)+'</div>')
  h.insertAdjacentHTML('afterend','<input id="find85" hidden type="search" placeholder="'+uk('Знайти звичку…','Find a habit…')+'">')
- if(!list.querySelector('.day-block'))h.querySelector('[data-s85=board]').disabled=true
+ if(!list.querySelector('.day-block:not(.pinned87)'))h.querySelector('[data-s85=board]').disabled=true
  let box=document.createElement('div');box.className='columns85'
- for(let el of [...list.querySelectorAll(':scope > details.day-block')])box.append(el)
- if(box.children.length)list.append(box)
+ const groups=[...list.querySelectorAll(':scope > details.day-block')]
+ if(groups.length){groups[0].before(box);box.append(...groups)}
  for(let el of box.children){
  const id=dateKey(selected)+el.querySelector('strong').textContent
  if(folds.has(id))el.open=folds.get(id)
  el.querySelector('summary').addEventListener('click',()=>folds.set(id,!el.open))
  }
- for(let card of list.querySelectorAll('[data-habit-card]'))card.draggable=true
+ for(let card of list.querySelectorAll('[data-habit-card]'))card.draggable=device85.drag87==='on'&&!card.closest('.pinned87')
  const anchor=parseDate(today());
  let days=Array.from({length:7},(_,i)=>shift(anchor,i-6)),stats=days.map(d=>{let k=dateKey(d);return dailyDisplay(k,eligible(k))}),sum=stats.reduce((s,a)=>s+a.total,0),n=stats.reduce((s,a)=>s+a.n,0)
  side.insertAdjacentHTML('beforeend',`<section class="card trend85"><div><b>${uk('Останні 7 днів','Last 7 days')}</b><strong>${sum?Math.round(n*100/sum)+'%':'—'}</strong></div><div class="bars85">${stats.map(({p,n,total},i)=>`<button data-date="${dateKey(days[i])}" aria-pressed="${dateKey(days[i])===dateKey(selected)}" title="${fmt(days[i],{day:'numeric',month:'long'})} · ${n} / ${total}"><small>${total?p+'%':'—'}</small><i><u style="height:${p}%"></u></i><small>${fmt(days[i],{weekday:'short'})}</small></button>`).join('')}</div></section>`)
@@ -471,9 +471,9 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('dragstart',e=>{let c=e.target.closest('[data-habit-card]');if(!desktopActive()||!c||query||dateKey(selected)!==today())return;drag=c;e.dataTransfer.setData('text/plain',c.querySelector('.name b')?.textContent||'')})
 function clear(){document.querySelector('.drop85')?.classList.remove('drop85')}
-document.addEventListener('dragover',e=>{if(!drag)return;let c=e.target.closest('[data-habit-card]');clear();if(c&&c!==drag){e.preventDefault();c.classList.add('drop85')}})
+document.addEventListener('dragover',e=>{if(!drag)return;let c=e.target.closest('[data-habit-card]');clear();if(c&&c!==drag&&!c.closest('.pinned87')){e.preventDefault();c.classList.add('drop85')}})
 document.addEventListener('dragend',()=>{drag=null;clear()})
-document.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();clear();let c=e.target.closest('[data-habit-card]'),src=drag;drag=null;if(!c||c===src)return
+document.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();clear();let c=e.target.closest('[data-habit-card]'),src=drag;drag=null;if(!c||c===src||c.closest('.pinned87')||src.closest('.pinned87')||device85.drag87!=='on')return
  let [a,b]=[src,c].map(el=>state.habits.find(h=>h.id===el.dataset.habitCard));if(!a||!b||readFailed||tab!=='today'||!src.isConnected||!desktopActive()||dateKey(selected)!==today())return
  if(prefs.dayGroups)for(let k of ['at8','part8'])[a[k],b[k]]=[b[k],a[k]]
  let i=state.habits.indexOf(a),j=state.habits.indexOf(b);[state.habits[i],state.habits[j]]=[b,a];save();render()})

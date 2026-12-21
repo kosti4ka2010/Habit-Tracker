@@ -1,4 +1,4 @@
-const CACHE='habit-tracker-v0.8.7-alpha1-2';
+const CACHE='habit-tracker-v0.8.7-alpha2b';
 const assets=[
   "./manifest-dusk.json",
   "./install-dusk.html",
