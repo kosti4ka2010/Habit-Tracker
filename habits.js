@@ -151,7 +151,7 @@ const categories=()=>state.categories||[];
 function catColor(c){return Object.hasOwn(palette,c?.color||'')?palette[c.color][2]:'var(--accent)'}
 function groupTitle(c,hs,k,flex){const id=(c?.id||'none')+(flex?'|flex':'|day');return `<button class="group-heading" data-collapse="${esc(id)}" aria-expanded="${!collapsed.has(id)}"><span><i class="category-dot" style="background:${catColor(c)}"></i> ${esc(c?.emoji||'')} ${esc(c?.name||t('Без категорії'))}</span><small>${hs.filter(h=>done(h.id,k)).length}/${hs.filter(h=>!neutral(h,k)).length} ${collapsed.has(id)?'›':'⌄'}</small></button>`}
 function groupedToday(hs,k){if(prefs.hideCompleted&&k===today())hs=hs.filter(h=>!done(h.id,k));const daily=hs.filter(h=>!flexible(h,k)),flex=hs.filter(h=>flexible(h,k));return daily.map(h=>habitToday(h,k)).join('')+(flex.length?`<h2>${t('Гнучкі цілі')}</h2>`+flex.map(h=>habitToday(h,k)).join(''):'')}
-function habitsView(){if(!state.habits.length)return `<h2>${t('Звички')}</h2>${emptyCard('habits')}`;const list=state.habits.filter(h=>{const a=archived(h,today()),p=paused(h,today());return (kindFilter==='all'||(isBreak(h)?'break':'build')===kindFilter)&&(management==='archived'?a:management==='paused'?!a&&p:!a&&!p)&&[h.name,h.goal].join(' ').toLocaleLowerCase().includes(searchText.toLocaleLowerCase())});const hasOther=state.habits.some(h=>archived(h,today())||paused(h,today()));const showSearch=state.habits.length>6||!!searchText;return `<h2>${t('Звички')}</h2><div class="kind-filter">${[['all','Усі звички'],['build','Формувати'],['break','Позбутися']].map(([v,l])=>`<button data-kind-filter="${v}" class="${kindFilter===v?'selected-control':''}" aria-pressed="${kindFilter===v}">${t(l)}</button>`).join('')}</div>${showSearch?`<div class="system-search"><input id="habitSearch" placeholder="${t('Пошук звичок')}" value="${esc(searchText)}" aria-label="${t('Пошук звичок')}"></div>`:''}${hasOther||management!=='active'?`<div class="system-filter">${[['active','Активні'],['paused','Призупинені'],['archived','Архівовані']].map(([v,l])=>`<button data-management="${v}" class="${management===v?'selected-control':''}">${t(l)}</button>`).join('')}</div>`:''}<div class="manage-list">${list.map(h=>`<div class="card" data-sort-card="${esc(h.id)}"${colorStyle(h)}><div class="row">${device85.drag87==='on'&&list.length>1&&!searchText?`<button class="sort-handle" data-drag="${esc(h.id)}" aria-label="${t('Ручний порядок')}">⠿</button>`:''}<span class="symbol habit-color">${sym(h)}</span><div class="name" style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(h.name)}</b>${pins87.has(h.id)?'<small class="badge87">'+ct('Pinned','Закріплено')+'</small>':''}${h.goal?`<p class="muted" style="margin:4px 0">${esc(h.goal)}</p>`:''}<small>${isBreak(h)?t('Позбутися звички')+' · '+t('Серія')+': '+streak(h):scheduleLabel(h)}${rule(h,today()).type!=='check'?` · ${targetInfo(h,today()).target} ${esc(rule(h,today()).type==='time'?(prefs.lang==='en'?'min':'хв'):targetInfo(h,today()).unit)}`:''}</small></div><button class="habit-menu" data-manage="${esc(h.id)}" aria-label="${t('Дії')}">${icon('more')}</button></div></div>`).join('')||`<div class="card muted">${t('Немає результатів')}</div>`}</div>`}
+function habitsView(){if(filter88&&!categories().some(c=>c.id===filter88)&&filter88!=='-')filter88='';if(!state.habits.length)return `<h2>${t('Звички')}</h2>${tools88([])}${emptyCard('habits')}`;const list=state.habits.filter(h=>{const a=archived(h,today()),p=paused(h,today());return (kindFilter==='all'||(isBreak(h)?'break':'build')===kindFilter)&&(management==='archived'?a:management==='paused'?!a&&p:!a&&!p)&&(!filter88||(h.categoryId||'-')===filter88)&&[h.name,h.goal,category88(h)?.name].join(' ').toLocaleLowerCase().includes(searchText.toLocaleLowerCase())});const hasOther=state.habits.some(h=>archived(h,today())||paused(h,today()));const showSearch=true;return `<h2>${t('Звички')}</h2>${tools88(list)}<div class="kind-filter">${[['all','Усі звички'],['build','Формувати'],['break','Позбутися']].map(([v,l])=>`<button data-kind-filter="${v}" class="${kindFilter===v?'selected-control':''}" aria-pressed="${kindFilter===v}">${t(l)}</button>`).join('')}</div>${showSearch?`<div class="system-search"><input id="habitSearch" placeholder="${t('Пошук звичок')}" value="${esc(searchText)}" aria-label="${t('Пошук звичок')}"></div>`:''}${true?`<div class="system-filter">${[['active','Активні'],['paused','Призупинені'],['archived','Архівовані']].map(([v,l])=>`<button data-management="${v}" class="${management===v?'selected-control':''}">${t(l)}</button>`).join('')}</div>`:''}<div class="manage-list">${list.map(h=>`<div class="card" data-sort-card="${esc(h.id)}"${colorStyle(h)}><div class="row">${device85.drag87==='on'&&list.length>1&&!searchText&&!filter88?`<button class="sort-handle" data-drag="${esc(h.id)}" aria-label="${t('Ручний порядок')}">⠿</button>`:''}<span class="symbol habit-color">${sym(h)}</span><div class="name" style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(h.name)}</b>${tag88(h)}${pins87.has(h.id)?'<small class="badge87">'+ct('Pinned','Закріплено')+'</small>':''}${h.goal&&!sameGoal88(h)?`<p class="muted" style="margin:4px 0">${esc(h.goal)}</p>`:''}<small>${isBreak(h)?t('Позбутися звички')+' · '+t('Серія')+': '+streak(h):scheduleLabel(h)}${rule(h,today()).type!=='check'?` · ${targetInfo(h,today()).target} ${esc(rule(h,today()).type==='time'?(prefs.lang==='en'?'min':'хв'):targetInfo(h,today()).unit)}`:''}</small></div><button class="habit-menu" data-manage="${esc(h.id)}" aria-label="${t('Дії')}">${icon('more')}</button></div></div>`).join('')||`<div class="card muted">${t('Немає результатів')}</div>`}</div>`}
 
 function firstRecord(h){if(!h)return null;const dates=new Set();for(const [k,ids] of Object.entries(state.logs||{}))if(ids.includes(h.id))dates.add(k);for(const field of ['counts','notes','statuses'])for(const [k,row] of Object.entries(state[field]||{}))if(Object.hasOwn(row,h.id))dates.add(k);return [...dates].sort()[0]||null}
 function changeStart(h,start){const old=h.created;if(start===old)return;const recorded=firstRecord(h),baseRule={...rule(h,old)},baseTarget={...targetInfo(h,old)},baseDays=[...schedule(h,old)];
@@ -241,4 +241,51 @@ function deskStats85(html,hs,days,a,sr){
  <section class="panel85"><div class="pager85"><h2>${t('Детальна статистика')}</h2>${pages>1?`<button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>‹</button>${page85+1} / ${pages}<button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>›</button>`:''}</div>
  ${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}
  <div class="line85">${['Звички','Виконань','Регулярність','Поточна серія','Найдовша серія'].map(n=>'<span>'+t(n)+'</span>').join('')}</div>${rows}</section></div></section>`
+}
+
+let filter88='', visible88=[]
+const category88=h=>categories().find(c=>c.id===h.categoryId)
+function tag88(h){
+ const c=category88(h)
+ return c?`<small class="tag88"><i style="background:${catColor(c)}"></i>${esc(c.emoji)} ${esc(c.name)}</small>`:''
+}
+function choices88(){return categories().map(c=>`<option value="${esc(c.id)}" ${filter88===c.id?'selected':''}>${esc(c.emoji)} ${esc(c.name)}</option>`).join('')}
+function tools88(list){
+ visible88=list.map(h=>h.id)
+ return `<div class="tools88"><button data-categories="1">${t('Категорії')}</button>
+ ${state.habits.length?`<button data-bulk88="1" ${list.length?'':'disabled'}>${ct('Bulk edit','Групове редагування')}</button>`:''}
+ ${categories().length&&state.habits.length?`<select id="filter88" aria-label="${t('Категорія')}"><option value="">${ct('All categories','Усі категорії')}</option><option value="-" ${filter88==='-'?'selected':''}>${t('Без категорії')}</option>${choices88()}</select>`:''}</div>${state.habits.length?vacationLink88():''}`
+}
+
+function bulk88(){
+ const group=management, ids=new Set(visible88)
+ openSystem(`<h2>${ct('Bulk edit','Групове редагування')}</h2>
+ <form id="batch88"><label><input type="checkbox" id="all88"> ${ct('Select all','Вибрати всі')} · ${ids.size}</label>
+ <div class="pick88">${state.habits.filter(h=>ids.has(h.id)).map(h=>`<label><input type="checkbox" name="item" value="${esc(h.id)}">${esc(h.name)}</label>`).join('')}</div>
+ <label for="action88">${t('Дії')}</label><select id="action88"><option value="cat">${t('Категорія')}</option><option value="color">${t('Колір')}</option><option value="archive">${t(group==='archived'?'Відновити':'Архівувати')}</option></select>
+ <select id="assign88" required aria-label="${t('Категорія')}"><option value="">${ct('Choose category','Вибрати категорію')}</option><option value="-">${t('Без категорії')}</option>${choices88()}</select>
+ <select hidden id="tint88" aria-label="${t('Колір')}">${Object.entries(palette).map(([id,v])=>`<option value="${id}">${t(v[0])}</option>`).join('')}</select>
+ <div class="system-actions"><button type="button" data-close-system="1">${t('Скасувати')}</button><button class="primary" disabled id="apply88">${t('Зберегти')}</button></div></form>`)
+ const form=$('#batch88'),all=$('#all88'),items=[...form.querySelectorAll('[name=item]')],act=$('#action88'),cat=$('#assign88'),color=$('#tint88'),apply=$('#apply88')
+ cat.value=''
+ form.onchange=e=>{
+ if(e.target===all)items.forEach(i=>i.checked=all.checked)
+ const n=items.filter(i=>i.checked).length
+ all.checked=n===items.length;all.indeterminate=n>0&&!all.checked
+ cat.hidden=cat.disabled=act.value!=='cat';color.hidden=act.value!=='color'
+ apply.disabled=!n;apply.textContent=t('Зберегти')+' · '+n
+ }
+ form.onsubmit=e=>{
+ e.preventDefault()
+ const chosen=new Set(items.filter(i=>i.checked).map(i=>i.value)),hs=state.habits.filter(h=>chosen.has(h.id))
+ if(!hs.length||act.value==='cat'&&cat.value!=='-'&&!categories().some(c=>c.id===cat.value))return
+ if(act.value==='archive'&&!confirm(act.selectedOptions[0].text+' · '+hs.length+'?'))return
+ closeSystem()
+ mutate(()=>{for(const h of hs){
+ if(act.value==='cat')h.categoryId=cat.value==='-'?'':cat.value
+ else if(act.value==='color')h.color=color.value
+ else if(group==='archived'){for(const x of h.archives||[])if(x.from<=today()&&!x.to)x.to=today()}
+ else if(!archived(h,today()))(h.archives??=[]).push({from:today(),to:null})
+ }})
+ }
 }
