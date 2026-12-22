@@ -1214,3 +1214,20 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .pick88{overflow:auto;max-height:32dvh;border-block:1px solid var(--line);overscroll-behavior:contain}
 #batch88 select{width:100%;margin-bottom:8px}
 #batch88 [hidden]{display:none}
+
+.tools88{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:4px}
+.tools88 button{overflow-wrap:anywhere;line-height:1.25;padding:9px 6px}
+.tools88 select,.tools88 button:only-child{grid-column:1/-1;width:100%}
+@media(min-width:850px){.tools88:has(select){grid-template-columns:1fr 1.3fr 2fr}.tools88 select{grid-column:auto}}
+.eight.report85 .score85 .wheel85{flex:none;container-type:inline-size}
+.eight.report85 .score85 .wheel85 b{white-space:nowrap;line-height:1;text-align:center;font-size:15px;font-size:24cqw;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.eight.report85 .score85>div:not(.wheel85){min-width:0;overflow-wrap:anywhere}
+.vac88{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;background:transparent;color:var(--text);font-size:14px;padding:8px 6px;min-height:44px;text-align:left}
+.vac88 span{opacity:.8;font-size:18px}
+.flex88{display:grid;gap:12px;min-width:0}
+.flex88 label,.flex88 input{display:block;width:100%;min-width:0;box-sizing:border-box}
+.flex88 input{margin-top:6px;font-size:16px}
+.flex88 p{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.flex88 article{border-top:1px solid var(--line);padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.flex88 article small{display:block;margin-bottom:6px;color:var(--muted)}
+.flex88 .system-actions{flex-wrap:wrap}
