@@ -1,6 +1,11 @@
 /* v0.6.1 Habit Types */
 Object.assign(dict,{'Тип звички':'Habit type','Формувати звичку':'Build a habit','Позбутися звички':'Break a habit','Створюй корисну рутину':'Create a positive routine','Відходь від небажаної рутини':'Move away from an unwanted routine','Формувати':'Build','Позбутися':'Break','Щоденна відмітка':'Daily check-in','Тип існуючої звички не змінюється, щоб зберегти історію.':'Existing habit types stay fixed to protect history.','Як пройшов день?':'How did today go?','Ціль досягнуто':'Goal achieved','Невдалий день':'Setback','Невдалий день записано':'Setback recorded','День зараховано':'Goal achieved','Без запису':'No entry','Очистити запис дня':'Clear day entry','Деталі звички':'Habit insights','Останні 30 днів':'Last 30 days','Успішні дні':'Successful days','Невдалі дні':'Setback days','Відсоток успіху':'Success rate','Записані дні':'Tracked days','Серії рахуються за підтвердженими днями. Дні без запису не зараховуються.':'Streaks use confirmed days. Unlogged days do not count.','Менше безцільного гортання':'Avoid mindless scrolling','Уникати безцільного гортання':'Avoid unnecessary scrolling','Менше прокрастинації':'Reduce procrastination','Не відкладати заплановані справи':'Avoid postponing planned tasks','Дні':'days','Успіх':'Achieved','Щодня, з відміткою результату.':'Every day, with a result check-in.'});
 Object.assign(paths,{today:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/>',stats:'<rect x="3" y="11" width="4" height="10" rx="1.4" fill="currentColor" stroke="none"/><rect x="10" y="3" width="4" height="18" rx="1.4" fill="currentColor" stroke="none"/><rect x="17" y="7" width="4" height="14" rx="1.4" fill="currentColor" stroke="none"/>',habits:'<path d="m3 6 2 2 3-4m3 3h10M3 13l2 2 3-4m3 3h10m-10 5h10M3 19h4"/>',settings:'<path d="M19.69 9.79L20.22 10.55L22.12 10.76L22.12 13.24L20.22 13.45L19.69 14.21L19.00 15.88L18.84 16.79L20.04 18.28L18.28 20.04L16.79 18.84L15.88 19.00L14.21 19.69L13.45 20.22L13.24 22.12L10.76 22.12L10.55 20.22L9.79 19.69L8.12 19.00L7.21 18.84L5.72 20.04L3.96 18.28L5.16 16.79L5.00 15.88L4.31 14.21L3.78 13.45L1.88 13.24L1.88 10.76L3.78 10.55L4.31 9.79L5.00 8.12L5.16 7.21L3.96 5.72L5.72 3.96L7.21 5.16L8.12 5.00L9.79 4.31L10.55 3.78L10.76 1.88L13.24 1.88L13.45 3.78L14.21 4.31L15.88 5.00L16.79 5.16L18.28 3.96L20.04 5.72L18.84 7.21L19.00 8.12Z"/><circle cx="12" cy="12" r="3.25"/>',lock85:'<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/>',owner85:'<path d="M4 17 2 6l6 5 4-8 4 8 6-5-2 11ZM5 21h14"/>',sprout:'<path d="M12 22v-9M12 14C4 14 3 9 3 5c6 0 9 3 9 9Zm0-2c0-7 4-9 9-9 0 6-4 9-9 9Z"/>',avoid:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',flame:'<path d="M12 3c2 5 7 7 7 12a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 2 5 3 5 2-3 1-6 0-9Z"/>',tick:'<path d="m5 12 4 4L19 6"/>',cross:'<path d="m6 6 12 12M18 6 6 18"/>'});
+Object.assign(paths,{
+ today:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ stats:'<path stroke-width="2.8" d="M5 20v-7m7 7V4m7 16V9"/>',
+ habits:'<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>'
+})
 function renderKindEditor(){let el=$('#kindEditor');if(!el){el=document.createElement('div');el.id='kindEditor';$('#editTitle').after(el)}el.innerHTML=`<label>${t('Тип звички')}</label><div class="kind-choices">${[['build','Формувати звичку','Створюй корисну рутину','sprout'],['break','Позбутися звички','Відходь від небажаної рутини','avoid']].map(([v,n,d,i])=>`<button type="button" data-kind-pick="${v}" class="kind-choice ${v}" aria-pressed="${editorKind===v}" ${editing?'disabled':''}>${icon(i)}<b>${t(n)}</b><small>${t(d)}</small></button>`).join('')}</div>${editing?`<p class="hint">${t('Тип існуючої звички не змінюється, щоб зберегти історію.')}</p>`:''}${editorKind==='break'?`<p class="hint">${t('Щодня, з відміткою результату.')}</p>`:''}`;const br=editorKind==='break';if(br){$('#trackingType').value='check';$('#goalPeriod').value='day';for(const input of document.querySelectorAll('[name=weekday]'))input.checked=true}updateCounterEditor();if($('#options89 p'))$('#options89 p').hidden=br;for(const id of ['trackingType','goalPeriod']){$('#'+id).hidden=br;document.querySelector(`label[for=${id}]`).hidden=br}for(const id of ['scheduleDays','scheduleLabel','scheduleHint'])$('#'+id).hidden=br||$('#goalPeriod').value!=='day';}
 function dayCount(n){return n+' '+(prefs.lang==='en'?(n===1?'day':'days'):n%100>=11&&n%100<=14?'днів':n%10===1?'день':n%10>=2&&n%10<=4?'дні':'днів')}
 function breakCard(h,k){const v=breakStatus(h,k),locked=k>today()||!planned(h,k)||neutral(h,k),st={current:streak(h)};return `<div class="card break-card" data-habit-card="${esc(h.id)}"${colorStyle(h)}><div class="break-header"><span class="symbol habit-color">${sym(h)}</span><div class="name"><b>${esc(h.name)}</b><small>${t('Позбутися звички')}</small>${prefs.showDescriptions&&h.goal?`<small>${esc(h.goal)}</small>`:''}</div><button class="habit-menu" data-menu="${esc(h.id)}" aria-label="${t('Дії')}">${icon('more')}</button></div>${prefs.showStreaks?`<div class="break-streak">${icon('flame')} <b>${dayCount(st.current)}</b><small>${t('Поточна серія')}</small><button data-insights="${esc(h.id)}">${t('Деталі звички')} ›</button></div>`:`<button class="break-details" data-insights="${esc(h.id)}">${t('Деталі звички')} ›</button>`}${locked?`<small class="muted">${t(neutral(h,k)?(paused(h,k)?'Призупинено':'Пропущено з причиною'):'Без запису')}</small>`:`<div class="break-result" aria-live="polite">${t(v==='success'?'День зараховано':v==='setback'?'Невдалий день записано':'Як пройшов день?')}</div><div class="break-buttons"><button class="break-success" data-break-action="success" data-habit="${esc(h.id)}" aria-pressed="${v==='success'}">${icon('tick')}${t('Ціль досягнуто')}</button><button class="break-setback" data-break-action="setback" data-habit="${esc(h.id)}" aria-pressed="${v==='setback'}">${icon('cross')}${t('Невдалий день')}</button></div>${v!=='none'?`<button class="break-clear" data-break-action="clear" data-habit="${esc(h.id)}">${t('Очистити запис дня')}</button>`:''}`}</div>`}
@@ -64,6 +69,7 @@ const packs86=[
  ['orbit','Орбіта','Orbit','#191934','#eaeaff','#818fff','#61dcf4','orbit']
 ]
 const walls86=[
+ ['dawn90','Світанок','Dawn','#708599','#142133','#ffb391','dawn'],
  ['alpine','Альпи','Alpine','#718dc0','#111e37','#ffbb9f','peak'],
  ['tidal','Приплив','Tide','#20bcb6','#072b49','#95e7dc','sea'],
  ['petal','Пелюстки','Petals','#d06b99','#3d1e46','#ffcca2','bloom'],
@@ -84,6 +90,10 @@ for(const [id,label,en,darkA,darkB,glow,art] of walls86){
  dict[label]=en;backgroundPresets.push({id,label,darkA,darkB,glow,art,pattern:'studio',lightA:mixHex(darkA,'#ffffff',.34),lightB:mixHex(darkB,'#ffffff',.72)})
 }
 function art86(p,dark){
+ if(p.id==='dawn90'){
+  const veil=dark?'#11162199,#141b263d 25%,#09142240':'#ffffffb8,#fff9 32%,#eef4f9c9'
+  return 'linear-gradient('+veil+'),url(dawn90.jpg) center center / cover no-repeat'
+ }
  const a=dark?p.darkA:p.lightA,b=dark?p.darkB:p.lightB,c=p.glow
  const base='linear-gradient(145deg,'+a+','+b+')'
  const shapes={
@@ -236,6 +246,7 @@ function personal84(){
  const fold=(key,label,content)=>`<details class="fold86" data-fold86="${key}" ${folds86.has(key)?'open':''}><summary>${label}<span aria-hidden="true">${icon('chevron')}</span></summary><div class="inside86">${content}</div></details>`
  return nav+(prefs.carbon86||prefs.holiday?`<button class="editionHint86" data-page84="winter">${prefs.carbon86?'Carbon':'Christmas'} Edition · ${L('Manage edition','Керувати виданням')} ›</button>`:'')+`<div class="personal84 simple86">
  <section class="card group84">
+ ${!prefs.wall84&&!prefs.holiday&&!prefs.carbon86&&(prefs.background!=='dawn90'||!prefs.liquid86)?`<button type="button" data-glance90 class="glance90"><strong>Glance</strong><span>${L('Apply Dawn and neutral glass','Застосувати світанок і нейтральне скло')}</span></button>`:''}
  <div class="preview89"><h2>${L('Appearance','Вигляд')}</h2>${appearancePreviewButton('Перегляд поточного оформлення')}</div>
  ${appearanceSegments('appearance-mode',[['system','Автоматична'],['light','Світла'],['dark','Темна']])}
  <div class="settings-group">${appearanceRow('appearance-themes','layout','Пакети тем','Картки, іконки та навігація',t(pack.label),'#803cf5')}${appearanceRow('appearance-background','wallpaper','Фон застосунку',prefs.wall84?L('Custom photo','Власне фото'):t(p.label),`<span class="appearance-bg-chip" style="background:${backgroundGradient(p,dark)}"></span>`,'#278ad9')}</div>
@@ -243,7 +254,7 @@ function personal84(){
  </section>
  <div class="stack86">
   <section class="card glassModes86">
- <div><h2>Liquid Glass</h2><small>${!prefs.liquid86?L('Use the selected theme’s surfaces.','Картки й меню у стилі вибраної теми.'):prefs.adapt86?L('Tint follows the wallpaper, photo or theme.','Відтінок підлаштовується під фон, фото або тему.'):L('Clear glass with white highlights.','Прозоре скло з білими відблисками.')}</small></div>
+ <div><h2>Liquid Glass 2.0</h2><small>${!prefs.liquid86?L('Use the selected theme’s surfaces.','Картки й меню у стилі вибраної теми.'):prefs.adapt86?L('Tint follows the wallpaper, photo or theme.','Відтінок підлаштовується під фон, фото або тему.'):L('Clear glass with white highlights.','Прозоре скло з білими відблисками.')}</small></div>
  <div class="opts84" role="group" aria-label="Liquid Glass">${[['off','Off','Вимкнено'],['clear','Neutral','Нейтральне'],['auto','Adaptive','Адаптивне']].map(([id,en,uk])=>`<button type="button" data-mode86="${id}" aria-pressed="${id===(!prefs.liquid86?'off':prefs.adapt86?'auto':'clear')}">${L(en,uk)}</button>`).join('')}</div>
  </section>
  <section class="card group84 more86">
@@ -265,6 +276,7 @@ function change84(patch){
 document.addEventListener('click',e=>{
  const d=e.target.closest('button')?.dataset;if(!d)return
  if(['style','screen','winter'].includes(d.page84)){personalTab84=d.page84;render();$('main').scrollTop=0;document.querySelector('[data-page84="'+personalTab84+'"]')?.focus({preventScroll:true});return}
+ if(d.glance90!==undefined){change84({background:'dawn90',liquid86:true,adapt86:false});return}
  if(d.mode86){
   change84({liquid86:d.mode86!=='off',adapt86:d.mode86==='auto'})
   document.querySelector('[data-mode86="'+d.mode86+'"]')?.focus({preventScroll:true});return
