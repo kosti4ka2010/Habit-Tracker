@@ -167,6 +167,9 @@ function sum89(b){
  return {n,total,p:total?Math.round(100*n/total):0}
 }
 const pct89=x=>x.total?x.p+'%':'—'
+function arrow89(right){
+ return `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${right?'M9 5l7 7-7 7':'M15 5l-7 7 7 7'}"/></svg>`
+}
 function analytics(){
  const L=l89
  if(!state.habits.length)return '<h2>'+t('Статистика')+'</h2>'+emptyCard('stats')
@@ -188,7 +191,7 @@ function analytics(){
  page85=Math.max(0,Math.min(pages-1,page85))
  const rows=hs.slice(page85*8,page85*8+8).map(h=>{
   const {value:v,caption}=periodSummary86(h,days),st=series(h)
-  return `<button class="habit89" data-filter="${esc(h.id)}"${colorStyle(h)}><span>${sym(h)}</span><span><b>${esc(h.name)}</b><small>${v.n} / ${v.total} · ${t('Поточна серія')} ${st.current} · ${t('Найдовша серія')} ${st.best}</small>${caption}</span><strong>${pct89(v)}</strong></button>`
+  return `<button class="habit89" data-filter="${esc(h.id)}"${colorStyle(h)}><span>${sym(h)}</span><span><b>${esc(h.name)}</b><small>${v.n} / ${v.total} · <span>${t('Поточна серія')} ${st.current}</span> · <span>${t('Найдовша серія')} ${st.best}</span></small>${caption}</span><strong>${pct89(v)}</strong></button>`
  }).join('')
  return `<div class="smart89"><div class="head89"><h2>${t('Статистика')}</h2><!--review85--></div>${filters}
  <div class="ranges89">${ranges.map(([v,label])=>`<button data-period="${v}" aria-pressed="${!custom89&&period===v}">${label}</button>`).join('')}<button data-dates89="range" aria-pressed="${!!custom89}">${L('Dates','Дати')}</button></div>
@@ -201,7 +204,7 @@ function analytics(){
  <div class="facts89"><span>${t('Поточна серія')} <b>${sr.current}</b></span><span>${t('Найдовша серія')} <b>${sr.best}</b></span></div>
  <details><summary>${L('How it works','Як рахуємо')}</summary><small>${L('Bars split each range into equal parts, rounded to days. Streaks use the full history.','Стовпчики ділять кожен період на рівні частини з округленням до дня. Серії враховують усю історію.')} ${t('Виконання гнучких цілей зараховується за завершеними періодами, поточний — якщо ціль досягнуто.')}</small></details></section>
  <button class="card map89" data-chart85="${chart85==='map'?'week':'map'}" aria-expanded="${chart85==='map'}">${t('Річна карта активності')} ${chart85==='map'?'⌃':'⌄'}</button>${chart85==='map'?annualHeat(hs):''}</div>
- <section class="card"><div class="head89"><b>${t('Детальна статистика')}</b>${pages>1?`<span><button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>‹</button> ${page85+1}/${pages} <button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>›</button></span>`:''}</div>${rows}${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}</section></div></div>`
+ <section class="card"><div class="head89"><b>${t('Детальна статистика')}</b>${pages>1?`<span class="pager89"><button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>${arrow89(false)}</button><span aria-live="polite">${page85+1} / ${pages}</span><button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>${arrow89(true)}</button></span>`:''}</div>${rows}${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}</section></div></div>`
 }
 function dates89(mode){
  const L=l89,days=custom89?dateRange(...custom89):periodDays(group89()),last=today()
