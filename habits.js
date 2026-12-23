@@ -142,10 +142,90 @@ function periodSummary86(h,days){
 }
 function countSummary(h,days){
  if(h.rules?.length===1&&h.rules[0].type==='check'&&h.rules[0].from<=days[0])return '';
- const groups=new Map();for(const k of days){const cfg=targetInfo(h,k);if(rule(h,k).type==='check'||!eligible(k,[h]).length||neutral(h,k)||status(h,k)==='missed')continue;const unit=cfg.unit||t('од.');groups.set(unit,(groups.get(unit)||0)+amount(h,k))}return groups.size?`<p class="muted count-summary">${t('Кількість за період')}: ${[...groups].map(([u,n])=>`${n} ${esc(u)}`).join(' · ')}</p>`:''}function analytics(){if(!state.habits.length)return `<h2>${t('Статистика')}</h2>${emptyCard('stats')}`;if(statFilter!=='all'&&!state.habits.some(h=>h.id===statFilter))statFilter='all';const hs=statFilter==='all'?state.habits:state.habits.filter(h=>h.id===statFilter),days=periodDays(hs),sr=hs.length===1?series(hs[0]):overallSeries(hs),a=totals(days,hs);let html=`<h2>${t('Статистика')}</h2><label for="statFilter">${t('Звички')}</label><select id="statFilter"><option value="all">${t('Усі звички')}</option>${state.habits.map(h=>`<option value="${esc(h.id)}" ${statFilter===h.id?'selected':''}>${esc(h.name)}${archived(h,today())?' · '+t('Архів'):''}</option>`).join('')}</select><div class="periods">${[['7','Тиждень'],['30','Місяць'],['365','Рік'],['all','Весь час']].map(([id,n])=>`<button data-period="${id}" class="${period===id?'selected-control':''}" aria-pressed="${period===id}">${t(n)}</button>`).join('')}</div><div class="card"><div class="metrics">${metric('Регулярність',a.total?a.p+'%':'—')}${metric('Виконань',a.n)}${metric('Поточна серія',sr.current)}${metric('Найдовша серія',sr.best)}</div><p class="hint">${t('Виконання гнучких цілей зараховується за завершеними періодами, поточний — якщо ціль досягнуто.')}${hs.length>1?(prefs.lang==='en'?' All scheduled habits must be completed.':' Для загальної серії мають бути виконані всі заплановані звички.'):''}</p></div>`;
-if(desktopActive())return deskStats85(html,hs,days,a,sr);
-const weekly=Array.from({length:7},(_,i)=>dateKey(shift(new Date(),i-6)));html+=`<h2>${t('Тиждень')}</h2><div class="card"><div class="stat-bars">${weekly.map(k=>{const d=dayStats(k,hs);return `<div title="${k} · ${d.n}/${d.total}"><i style="height:${d.p}%"></i></div>`}).join('')}</div><div class="stat-labels">${weekly.map(k=>`<small>${fmt(parseDate(k),{weekday:'short'})}</small>`).join('')}</div></div><h2>${t('Річна карта активності')}</h2>${annualHeat(hs)}<h2>${t('Детальна статистика')}</h2>`;
-if(hs.length===1&&isBreak(hs[0]))html+=breakInsights(hs[0]);html+=hs.map(h=>{const {value:v,caption}=periodSummary86(h,days),st=series(h);return `<div class="card"${colorStyle(h)}><button class="stat-habit" data-filter="${esc(h.id)}"><div class="row between"><b><span class="habit-color">${sym(h)}</span> ${esc(h.name)}</b><b>${v.total?v.p+'%':'—'}</b></div></button><div class="bar"><i style="width:${v.p}%;background:var(--habit-color,var(--accent))"></i></div><p class="muted">${v.n} / ${v.total} · ${t('Дні / періоди')}: ${v.total}</p>${caption}<div class="metrics">${metric('Поточна серія',st.current)}${metric('Найдовша серія',st.best)}</div></div>`}).join('');return html}
+ const groups=new Map();for(const k of days){const cfg=targetInfo(h,k);if(rule(h,k).type==='check'||!eligible(k,[h]).length||neutral(h,k)||status(h,k)==='missed')continue;const unit=cfg.unit||t('од.');groups.set(unit,(groups.get(unit)||0)+amount(h,k))}return groups.size?`<p class="muted count-summary">${t('Кількість за період')}: ${[...groups].map(([u,n])=>`${n} ${esc(u)}`).join(' · ')}</p>`:''}let custom89=null,compare89=null,cat89='',bins89=[]
+const l89=(en,uk)=>prefs.lang==='uk'?uk:en
+function group89(){
+ if(statFilter!=='all'&&state.habits.some(h=>h.id===statFilter))return state.habits.filter(h=>h.id===statFilter)
+ statFilter='all'
+ if(cat89&&!state.habits.some(h=>(h.categoryId||'')===cat89))cat89=''
+ return cat89?state.habits.filter(h=>h.categoryId===cat89):state.habits
+}
+function span89(days){
+ const f=k=>fmt(parseDate(k),{day:'numeric',month:'short',year:'numeric'})
+ return days.length===1?f(days[0]):f(days[0])+' – '+f(days.at(-1))
+}
+function buckets89(days,hs,n){
+ const result=[]
+ for(let j=0;j<n;j++){
+  const part=days.slice(Math.floor(j*days.length/n),Math.floor((j+1)*days.length/n))
+  result.push({days:part,...totals(part,hs)})
+ }
+ return result
+}
+function sum89(b){
+ const n=b.reduce((s,x)=>s+x.n,0),total=b.reduce((s,x)=>s+x.total,0)
+ return {n,total,p:total?Math.round(100*n/total):0}
+}
+const pct89=x=>x.total?x.p+'%':'—'
+function arrow89(right){
+ return `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${right?'M9 5l7 7-7 7':'M15 5l-7 7 7 7'}"/></svg>`
+}
+function analytics(){
+ const L=l89
+ if(!state.habits.length)return '<h2>'+t('Статистика')+'</h2>'+emptyCard('stats')
+ const hs=group89(),days=custom89?dateRange(...custom89):periodDays(hs),other=compare89?dateRange(...compare89):null
+ const n=Math.min(days.length,other?.length||Infinity,days.length===7?7:12)
+ const first=buckets89(days,hs,n),second=other?buckets89(other,hs,n):[],a=sum89(first),b=sum89(second)
+ bins89=first.map((x,i)=>[x,second[i]].filter(Boolean))
+ const delta=a.p-b.p,change=a.total&&b.total?(delta>0?'+':'')+delta+L(' pp',' в. п.'):'—'
+ const sr=hs.length===1?series(hs[0]):overallSeries(hs)
+ const cats=categories().filter(c=>state.habits.some(h=>h.categoryId===c.id))
+ const opt=(v,key,title)=>`<option value="${esc(v)}" ${key===v?'selected':''}>${esc(title)}</option>`
+ const filters=`<div class="filters89">${cats.length?`<select id="cat89" aria-label="${t('Категорія')}">${opt('',cat89,L('All categories','Усі категорії'))}${cats.map(c=>opt(c.id,cat89,c.emoji+' '+c.name)).join('')}</select>`:''}
+ <select id="statFilter" aria-label="${t('Звички')}">${opt('all',statFilter,t('Усі звички'))}${state.habits.filter(h=>!cat89||cat89===h.categoryId).map(h=>opt(h.id,statFilter,h.name+(archived(h,today())?' · '+t('Архів'):''))).join('')}</select></div>`
+ const ranges=[['7',L('7 days','7 днів')],['30',L('30 days','30 днів')],['365',L('Year','Рік')],['all',t('Весь час')]]
+ const bar=x=>`<i style="height:${x.total?Math.max(2,x.p):0}%"></i>`
+ const tick=k=>fmt(parseDate(k),{day:'numeric',month:'short'})
+ const graph=`<div class="plot89">${bins89.map((pair,i)=>`<button data-bin89="${i}" aria-label="${pair.map(x=>span89(x.days)+' '+pct89(x)).join(' / ')}" title="${span89(pair[0].days)} · ${pct89(pair[0])}">${pair.map(bar).join('')}</button>`).join('')}</div><div class="head89"><small>${tick(days[0])}</small><small>${days.length>1?tick(days.at(-1)):''}</small></div>`
+ const pages=Math.ceil(hs.length/8)
+ page85=Math.max(0,Math.min(pages-1,page85))
+ const rows=hs.slice(page85*8,page85*8+8).map(h=>{
+  const {value:v,caption}=periodSummary86(h,days),st=series(h)
+  return `<button class="habit89" data-filter="${esc(h.id)}"${colorStyle(h)}><span>${sym(h)}</span><span><b>${esc(h.name)}</b><small>${v.n} / ${v.total} · <span>${t('Поточна серія')} ${st.current}</span> · <span>${t('Найдовша серія')} ${st.best}</span></small>${caption}</span><strong>${pct89(v)}</strong></button>`
+ }).join('')
+ return `<div class="smart89"><div class="head89"><h2>${t('Статистика')}</h2><!--review85--></div>${filters}
+ <div class="ranges89">${ranges.map(([v,label])=>`<button data-period="${v}" aria-pressed="${!custom89&&period===v}">${label}</button>`).join('')}<button data-dates89="range" aria-pressed="${!!custom89}">${L('Dates','Дати')}</button></div>
+ <div class="grid89"><div><section class="card">
+ <div class="head89"><b>${t('Регулярність')}</b><button data-dates89="compare">${other?L('Edit comparison','Змінити порівняння'):L('Compare','Порівняти')}</button></div>
+ <div class="head89"><strong class="big89">${pct89(a)}</strong><b>${a.n} / ${a.total}</b></div>
+ <small>●　${span89(days)}</small>
+ ${other?`<small>○　${span89(other)} · ${pct89(b)} (${b.n}/${b.total})</small><div class="head89"><b>${L('Difference','Різниця')}　${change}</b><button data-off89="1">${L('Remove','Прибрати')}</button></div>`:''}
+ ${a.total||b.total?graph+'<small>'+L('Tap a bar for details','Натисни стовпчик для деталей')+'</small>':'<p>'+L('No goals for these dates. Try another period.','За ці дати немає цілей. Спробуй інший період.')+'</p>'}
+ <div class="facts89"><span>${t('Поточна серія')} <b>${sr.current}</b></span><span>${t('Найдовша серія')} <b>${sr.best}</b></span></div>
+ <details><summary>${L('How it works','Як рахуємо')}</summary><small>${L('Bars split each range into equal parts, rounded to days. Streaks use the full history.','Стовпчики ділять кожен період на рівні частини з округленням до дня. Серії враховують усю історію.')} ${t('Виконання гнучких цілей зараховується за завершеними періодами, поточний — якщо ціль досягнуто.')}</small></details></section>
+ <button class="card map89" data-chart85="${chart85==='map'?'week':'map'}" aria-expanded="${chart85==='map'}">${t('Річна карта активності')} ${chart85==='map'?'⌃':'⌄'}</button>${chart85==='map'?annualHeat(hs):''}</div>
+ <section class="card"><div class="head89"><b>${t('Детальна статистика')}</b>${pages>1?`<span class="pager89"><button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>${arrow89(false)}</button><span aria-live="polite">${page85+1} / ${pages}</span><button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>${arrow89(true)}</button></span>`:''}</div>${rows}${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}</section></div></div>`
+}
+function dates89(mode){
+ const L=l89,days=custom89?dateRange(...custom89):periodDays(group89()),last=today()
+ const min='1900-01-01',prev=n=>dateKey(shift(parseDate(days[0]),-n))
+ const field=(name,label,val)=>`<label>${label}<input type="date" required name="${name}" min="${min}" max="${last}" value="${val<min?min:val}"></label>`
+ const pair=(key,d)=>field(key+'1',l89('From','Від'),d[0])+field(key+'2',l89('To','До'),d.at(-1))
+ const comparing=mode==='compare'||compare89
+ openSystem(`<form id="range89" class="flex88"><h2>${L('Period','Період')}</h2>${pair('a',days)}${comparing?'<b>'+L('Compare with','Порівняти з')+'</b>'+pair('b',compare89||[prev(days.length),prev(1)]):''}<small role="alert"></small><div class="system-actions"><button type="button" data-close-system="1">${t('Закрити')}</button><button class="primary" type="submit">${L('Apply','Застосувати')}</button></div></form>`)
+ const f=$('#range89')
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(f),read=x=>[data.get(x+'1'),data.get(x+'2')],a=read('a'),b=comparing?read('b'):null
+  if([a,b].some(x=>x&&(!x.every(validDate)||x[0]>x[1]||x[1]>today()))){f.querySelector('small').textContent=L('Check the order of the dates.','Перевір порядок дат.');return}
+  if(a[0]!==days[0]||a[1]!==days.at(-1)||mode==='range')custom89=a
+  compare89=b;closeSystem();render()
+ }
+}
+function inspect89(i){
+ const hs=group89()
+ openSystem(`<section class="smart89"><h2>${t('Виконань')}</h2>${bins89[i].map(x=>`<p><b>${span89(x.days)}</b> · ${pct89(x)} · ${x.n}/${x.total}</p>${hs.map(h=>{const v=totals(x.days,[h]);return v.total?`<div class="head89"><span>${esc(h.name)}</span><b>${v.n}/${v.total}</b></div>`:''}).join('')}`).join('')}<button data-close-system="1">${t('Закрити')}</button></section>`)
+}
 let kindFilter='all',editorKind='build',editorBuildConfig=null;let management='active',searchText='',sortMode='manual',collapsed=new Set(),undoState=null,undoTimer=null;
 const categories=()=>state.categories||[];
 function catColor(c){return Object.hasOwn(palette,c?.color||'')?palette[c.color][2]:'var(--accent)'}
@@ -202,47 +282,6 @@ function allStreaks812(hs,cache){
 
 let chart85='week',page85=0,lastFilter85=''
 matchMedia('(min-width:1000px) and (hover:hover) and (pointer:fine)').addEventListener('change',()=>{if(tab==='stats')render()})
-function deskStats85(html,hs,days,a,sr){
- const L=(uk,en)=>prefs.lang==='en'?en:uk
- if(lastFilter85!==statFilter){page85=0;lastFilter85=statFilter}
- const pages=Math.ceil(hs.length/8)
- page85=Math.max(0,Math.min(page85,pages-1))
- const controls=html.slice(html.indexOf('<select'),html.indexOf('<div class="card">')).replace('id="statFilter"','id="statFilter" aria-label="'+t('Звички')+'"')
- const note=html.slice(html.indexOf('<p class="hint">'),html.lastIndexOf('</div>'))
- const week=chart85==='week'
- const switcher=[['week',L('7 днів','7 days')],['map',L('Карта року','Year map')]].map(([id,label])=>`<button data-chart85="${id}" aria-pressed="${id===chart85}">${label}</button>`).join('')
- const stats=[[a.n,t('Виконань')],[sr.current,t('Поточна серія')],[sr.best,t('Найдовша серія')]]
- function trend(){
-  const points=Array.from({length:7},(_,i)=>{
-   const date=shift(new Date(),i-6),k=dateKey(date),d=dayStats(k,hs)
-   return {...d,k,date,x:25+i*50,y:130-d.p*1.05}
-  })
-  const paths=points.reduce((r,d,i)=>{
-   if(d.total){if(!points[i-1]?.total)r.push([]);r[r.length-1].push(d)}
-   return r
-  },[])
-  return `<div class="curve85"><svg viewBox="0 0 350 145" aria-hidden="true"><defs><linearGradient id="shade85" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".38"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-  ${[25,60,95,130].map(y=>`<path d="M10 ${y}H340" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 4"/>`).join('')}
-  ${paths.map(group=>{let path='M'+group.map(d=>d.x+' '+d.y).join(' L');return `<path d="${path} V144 H${group[0].x}Z" fill="url(#shade85)"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-linejoin="round" stroke-width="3"/>`}).join('')}
-  ${points.filter(d=>d.total).map(d=>`<circle cx="${d.x}" cy="${d.y}" r="4" fill="var(--card)" stroke="var(--accent)" stroke-width="2.5"/>`).join('')}</svg>
-  <div>${points.map(d=>`<button data-showday="${d.k}" title="${d.k} · ${d.n} / ${d.total}"><b>${d.total?d.p+'%':'—'}</b><small>${fmt(d.date,{weekday:'short'})}</small></button>`).join('')}</div></div>`
- }
- const rows=hs.slice(page85*8,page85*8+8).map(h=>{
-  const {value:v,caption}=periodSummary86(h,days),st=series(h)
-  return `<button class="line85" data-filter="${esc(h.id)}"${colorStyle(h)}><span class="name85"><em>${sym(h)}</em><span><b>${esc(h.name)}</b>${caption.replace(t('Кількість за період')+': ','')}</span></span><span>${v.n} / ${v.total}</span><span><i><u style="width:${v.p}%"></u></i>${v.total?v.p+'%':'—'}</span><span>${st.current}</span><span>${st.best}</span></button>`
- }).join('')
- return `<section class="deskStats85"><div class="filter85">${controls}<!--review85--></div>
- <div class="split85"><div class="railStats85">
- <section class="panel85 overview85">
- <div class="lead85"><div class="dial85" style="--fill:${a.p}%"><b>${a.total?a.p+'%':'—'}</b></div><div><h2>${t('Регулярність')}</h2><small>${fmt(parseDate(days[0]||today()),{day:'numeric',month:'short',year:'numeric'})} – ${fmt(new Date(),{day:'numeric',month:'short'})}</small></div></div>
- <div class="facts85">${stats.map(([val,label])=>`<div><b>${val}</b><small>${label}</small></div>`).join('')}</div>
- <details><summary>${L('Як рахуємо','Calculation')}</summary>${note}</details></section>
- <section class="panel85"><div class="switch85"><strong>${L('Активність','Activity')}</strong>${switcher}</div>${week?trend():annualHeat(hs)}</section></div>
- <section class="panel85"><div class="pager85"><h2>${t('Детальна статистика')}</h2>${pages>1?`<button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>‹</button>${page85+1} / ${pages}<button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>›</button>`:''}</div>
- ${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}
- <div class="line85">${['Звички','Виконань','Регулярність','Поточна серія','Найдовша серія'].map(n=>'<span>'+t(n)+'</span>').join('')}</div>${rows}</section></div></section>`
-}
-
 let filter88='', visible88=[]
 const category88=h=>categories().find(c=>c.id===h.categoryId)
 function tag88(h){

@@ -363,7 +363,7 @@ function bindCloudPullRefresh(){
  const pill=document.createElement('div');pill.className='ht-pull-refresh';pill.hidden=true; pill.setAttribute('role','status');pill.setAttribute('aria-live','polite');
  pill.innerHTML='<span class="ht-pull-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.4 8a6.5 6.5 0 0 1 10.7-2L20 12M4 12l2.9 6A6.5 6.5 0 0 0 17.6 16"/></svg></span><span class="ht-pull-label"></span>';
  document.body.append(pill);const label=pill.querySelector('.ht-pull-label');
- let gesture=null,running=false,hideTimer,settleTimer,showTimer;
+ let gesture=null,running=false,released=false,hideTimer,settleTimer,showTimer;
  const syncEnabled=!!(cloudEnabled&&activeCloudProfile);
  const threshold=96;
  const edgeMotion86=()=>prefs.motion!=='reduced'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -399,7 +399,9 @@ function bindCloudPullRefresh(){
   if(active&&!running)hide()
  }
  async function refresh(){
-  if(running)return;running=true;const start=performance.now();move(68);show(ct('Syncing…','Синхронізація…'),'syncing',68);
+  if(running)return;running=true;released=false;const start=performance.now();
+  // Only the finger owns the offset. Never hold the scroll container during I/O.
+  move(0);show(ct('Syncing…','Синхронізація…'),'syncing',68);
   let phase='error',text;
   try{
    if(!navigator.onLine)text=ct('Offline · data saved locally','Офлайн · дані збережено локально');
@@ -424,8 +426,18 @@ function bindCloudPullRefresh(){
    setTimeout(finish,Math.max(0,420-(performance.now()-start)));
   }
  }
+ function releaseSync(){
+  if(running&&!released){
+   released=true;
+   clearTimeout(settleTimer);
+   main.classList.remove('edge-return');
+   main.style.transform='';
+
+  }
+ }
+ main.addEventListener('scroll',()=>{if(main.scrollTop>1)releaseSync()},{passive:true})
  main.addEventListener('touchstart',e=>{
-  cancel();
+  cancel();releaseSync();
   if(running||e.touches.length!==1||blocked()||e.target.closest('input,textarea,select,[contenteditable],.sort-handle,[data-drag],.svg-choice-scroll'))return;
   if(pill.dataset.phase)hide();
   const top=main.scrollTop<=1,bottom=main.scrollTop+main.clientHeight>=main.scrollHeight-1;
@@ -465,7 +477,7 @@ function bindCloudPullRefresh(){
  },{passive:true});
  main.addEventListener('touchcancel',cancel,{passive:true});
  window.addEventListener('resize',cancel);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();if(!running)hide()}})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();releaseSync();if(!running)hide()}})
 }
 // Delta v2: [path,value] sets a property; [path] removes an object key.
 // Apply only to a detached JSON tree at the exact acknowledged revision.

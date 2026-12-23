@@ -105,28 +105,36 @@ function computeInsights(end,hs){
  if(byday.length===7&&byday[0].p<byday[6].p)notes.push(note(icon('stats'),L('Найнижче виконання','Lowest completion'),fmt(parseDate(byday[0].k),{weekday:'long'}),byday[0].p+'% · '+L('за 8 тижнів','over 8 weeks')))
  return notes.join('')||hint(L('Потрібно щонайменше 5 оцінених цілей однієї звички за 28 днів.','At least 5 assessed goals for one habit over 28 days are needed.'))
 }
+let monthly89=false
 function stats(){
- if(!report)return `<div class="eight">${button('review',L('Огляд тижня та висновки','Weekly review & insights')+'　↗','','e-wide e-main')}</div>`;
- const now=new Date(),start=shift(now,-((now.getDay()+6)%7)+week*7),end=shift(start,6),len=week===0?(now.getDay()+6)%7+1:7;
- const hs=state.habits.filter(h=>!statFilter||statFilter==='all'||statFilter===h.id);
+ const title=monthly89?L('Огляд місяця','Monthly review'):L('Огляд тижня','Weekly review')
+ if(!report)return `<div class="eight tabs89">${button('review',L('Тиждень','Week')+' ↗')}${button('monthly',L('Місяць','Month')+' ↗')}</div>`
+ const now=new Date(),month=n=>new Date(now.getFullYear(),now.getMonth()+week+n,1,12)
+ const start=monthly89?month(0):shift(now,-((now.getDay()+6)%7)+week*7)
+ const end=monthly89?shift(month(1),-1):shift(start,6),size=monthly89?end.getDate():7
+ const len=week===0?(monthly89?now.getDate():(now.getDay()+6)%7+1):size
+ const previous=monthly89?month(-1):shift(start,-7)
+ const prevLen=monthly89?(week===0?Math.min(len,shift(start,-1).getDate()):shift(start,-1).getDate()):len
+ const hs=group89();
  const group=hs.length?hs:state.habits;
- const a=summary(start,7,group),b=summary(shift(start,-7),len,group),d=a.days[pick<0||pick>=len?len-1:pick];
+ const a=summary(start,size,group),b=summary(previous,prevLen,group),d=a.days[pick<0||pick>=len?len-1:pick];
  const date=x=>fmt(x,{day:'numeric',month:'short'}),pct=v=>v===null?'—':v+'%';
  const delta=a.p===null||b.p===null?null:a.p-b.p
  const past=week===0?shift(now,-1):end
- const label=group.length===1?esc(group[0].name):t('Усі звички')
+ const label=statFilter==='all'&&cat89?esc(categories().find(c=>c.id===cat89)?.name||''):group.length===1?esc(group[0].name):t('Усі звички')
  return `<section class="eight e-report report85">
- <div class="title85"><div><h2>${L('Огляд тижня','Weekly review')}</h2><small>${label}</small></div>
- <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${L('Попередній тиждень','Previous week')}">‹</button><b>${date(start)} – ${date(end)} · ${end.getFullYear()}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>›</button></div>
- <div>${week<0?button('nowWeek',L('Цей тиждень','This week')):''}<button class="e-btn" type="button" data-eight="review" aria-label="${L('Закрити огляд','Close review')}">×</button></div></div>
+ <div class="title85"><div><h2>${title}</h2><small>${label}</small></div>
+ <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${monthly89?L('Попередній місяць','Previous month'):L('Попередній тиждень','Previous week')}">${arrow89(false)}</button><b>${monthly89?fmt(start,{month:'long',year:'numeric'}):date(start)+' – '+date(end)+' · '+end.getFullYear()}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${monthly89?L('Наступний місяць','Next month'):L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>${arrow89(true)}</button></div>
+ <div>${week<0?button('nowWeek',monthly89?L('Цей місяць','This month'):L('Цей тиждень','This week')):''}<button class="e-btn" type="button" data-eight="review" aria-label="${L('Закрити огляд','Close review')}">×</button></div></div>
  <div class="body85"><div class="sheet85">
  <div class="score85"><div class="wheel85" style="--value:${a.p||0}%"><b>${pct(a.p)}</b></div>
  <div><strong>${a.n} / ${a.total}</strong><small>${L('Виконано цілей','Goals completed')}</small></div>
  <div><strong>${a.perfect}</strong><small>${L('Ідеальні дні','Perfect days')}</small></div></div>
- <div class="compare85">${L('Ті самі дні минулого тижня','Same days last week')} · ${pct(b.p)} ${delta===null?'':`<b>${delta>0?'+':''}${delta} ${L('в. п.','pp')}</b>`}</div>
- <div class="plot85">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" title="${date(parseDate(x.k))} · ${x.n}/${x.total}"><b>${x.total?x.p+'%':'—'}</b><i><u style="height:${x.p}%"></u></i><small>${fmt(parseDate(x.k),{weekday:'short'})}</small><strong>${parseDate(x.k).getDate()}</strong></button>`).join('')}</div>
- <div class="chosen85"><b>${fmt(parseDate(d.k),{weekday:'long',day:'numeric',month:'long'})}</b>${d.total?button('date',d.n+' / '+d.total+'　↗',d.k):L('Без цілей','No goals')}</div>
- <details><summary>${L('Як рахуємо','How it works')}</summary>
+ <div class="compare85">${date(previous)} – ${date(shift(previous,prevLen-1))} · ${pct(b.p)} ${delta===null?'':`<b>${delta>0?'+':''}${delta} ${L('в. п.','pp')}</b>`}</div>
+ ${monthly89?`<div class="month89">${Array.from({length:7},(_,i)=>`<small>${fmt(shift(start,i-(start.getDay()+6)%7),{weekday:'short'})}</small>`).join('')}
+ ${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" aria-label="${x.k} · ${x.total?x.p+'%':'—'}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" style="${i?'':'grid-column:'+((start.getDay()+6)%7+1)+';'}--done:${x.total?x.p:0}%">${i+1}<i></i></button>`).join('')}</div>`:`<div class="plot85">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" title="${date(parseDate(x.k))} · ${x.n}/${x.total}"><b>${x.total?x.p+'%':'—'}</b><i><u style="height:${x.p}%"></u></i><small>${fmt(parseDate(x.k),{weekday:'short'})}</small><strong>${parseDate(x.k).getDate()}</strong></button>`).join('')}</div>`}
+  <div class="chosen85"><b>${fmt(parseDate(d.k),{weekday:'long',day:'numeric',month:'long'})}</b>${d.total?button('date',d.n+' / '+d.total+'　↗',d.k):L('Без цілей','No goals')}</div>
+ <small class="guide89">${L('Обери день, а потім натисни результат, щоб відкрити звички.','Select a day, then tap its score to open your habits.')}</small><details><summary>${L('Як рахуємо','How it works')}</summary>
  ${hint(L('Враховано план на сьогодні. Паузи, пропуски з причиною та відкриті гнучкі цілі не враховано. Ідеальні дні рахуються після завершення дня.','Includes today’s plan. Excused skips, pauses and pending flexible goals are excluded. Perfect days count after the day ends.'))}
  </details></div><aside class="sheet85"><h2>${L('Висновки','Insights')}</h2><small>${L('За завершені дні до','Through')} ${date(past)}</small>${insights(past,group)}</aside></div></section>`
 }
@@ -134,11 +142,11 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-eight]');if(!b)return;
  const x=b.dataset.arg,i=Number(x);
  switch(b.dataset.eight){
- case 'review':report=!report;render();break;
+ case 'monthly':case 'review':monthly89=b.dataset.eight==='monthly';week=0;pick=-1;report=!report;render();$('main').scrollTop=0;break;
  case 'nowWeek':week=0;pick=-1;render();break;
  case 'prev':case 'nextWeek':week=Math.min(0,week+(b.dataset.eight==='prev'?-1:1));pick=-1;render();break;
- case 'bar':if(week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{document.querySelector('#view')?.classList?.remove('review-reveal');const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report')){const expanded=review.querySelector('details')?.open;review.outerHTML=stats();const next=document.querySelector('.report85');if(expanded)next.querySelector('details').open=true;if(e.detail===0)next.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}else render()}break;
- case 'date':tab='today';selected=parseDate(x);render();$('main').scrollTop=0;break
+ case 'bar':if(monthly89&&week===0&&i>=new Date().getDate())return;if(!monthly89&&week===0&&i>(new Date().getDay()+6)%7)return;pick=i;{document.querySelector('#view')?.classList?.remove('review-reveal');const review=document.querySelector('.e-report');if(review&&review.matches?.('.e-report')){const expanded=review.querySelector('details')?.open;review.outerHTML=stats();const next=document.querySelector('.report85');if(expanded)next.querySelector('details').open=true;if(e.detail===0)next.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}else render()}break;
+ case 'date':report=false;tab='today';selected=parseDate(x);render();$('main').scrollTop=0;break
  }
 });
 return {stats};
@@ -424,7 +432,7 @@ function enhance(){
  if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.8</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.9</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
