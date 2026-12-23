@@ -108,13 +108,13 @@ function computeInsights(end,hs){
 function stats(){
  if(!report)return `<div class="eight">${button('review',L('Огляд тижня та висновки','Weekly review & insights')+'　↗','','e-wide e-main')}</div>`;
  const now=new Date(),start=shift(now,-((now.getDay()+6)%7)+week*7),end=shift(start,6),len=week===0?(now.getDay()+6)%7+1:7;
- const hs=state.habits.filter(h=>!statFilter||statFilter==='all'||statFilter===h.id);
+ const hs=group89();
  const group=hs.length?hs:state.habits;
  const a=summary(start,7,group),b=summary(shift(start,-7),len,group),d=a.days[pick<0||pick>=len?len-1:pick];
  const date=x=>fmt(x,{day:'numeric',month:'short'}),pct=v=>v===null?'—':v+'%';
  const delta=a.p===null||b.p===null?null:a.p-b.p
  const past=week===0?shift(now,-1):end
- const label=group.length===1?esc(group[0].name):t('Усі звички')
+ const label=statFilter==='all'&&cat89?esc(categories().find(c=>c.id===cat89)?.name||''):group.length===1?esc(group[0].name):t('Усі звички')
  return `<section class="eight e-report report85">
  <div class="title85"><div><h2>${L('Огляд тижня','Weekly review')}</h2><small>${label}</small></div>
  <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${L('Попередній тиждень','Previous week')}">‹</button><b>${date(start)} – ${date(end)} · ${end.getFullYear()}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>›</button></div>
@@ -424,7 +424,7 @@ function enhance(){
  if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.8 Beta 1</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.8.9 Alpha 1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
