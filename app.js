@@ -12,7 +12,7 @@ const scheduleUI=(()=>{
    const visible=all.filter(h=>k!==today()||!prefs.hideCompleted||!done(h.id,k));
    if(!visible.length)return '';
    const n=all.filter(h=>done(h.id,k)).length;
-   return `<details class="day-block" ${prefs.dayFold&&n===all.length?'':'open'}><summary><strong>${names()[i]}</strong><small>${i?prefs.dayTimes[i-1]:''}</small><span>${n}/${all.length}</span><span class="release-chevron">${icon('chevron')}</span></summary>${visible.map(h=>{
+   return `<details class="day-block" data-part90="${i}" ${prefs.dayFold&&n===all.length?'':'open'}><summary><strong>${names()[i]}</strong><small>${i?prefs.dayTimes[i-1]:''}</small><span>${n}/${all.length}</span><span class="release-chevron">${icon('chevron')}</span></summary>${visible.map(h=>{
     const card=habitToday(h,k);
     return time(h)?card.replace('<div class="name">','<div class="name"><small class="day-stamp">'+time(h)+'</small>'):card
    }).join('')}</details>`;
@@ -430,9 +430,20 @@ const svg=(p)=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stro
 const button=(id,label,path,active=false)=>`<button type="button" data-s85="${id}" title="${label}" aria-label="${label}" class="${active?'picked':''}">${svg(path)}</button>`
 function enhance(){
  if(profile85!==key){profile85=key;query='';folds.clear();drag=null}
+ // Only manual choices override automatic folding, for this day and session.
+ if(tab==='today'){
+  for(const el of document.querySelectorAll('.today-habits details[data-part90]')){
+   const id=dateKey(selected)+':'+el.dataset.part90
+   if(folds.has(id))el.open=folds.get(id)
+   el.querySelector('summary').addEventListener('click',()=>{
+    folds.set(id,!el.open)
+    if(folds.size>160)folds.delete(folds.keys().next().value)
+   })
+  }
+ }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 1</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 1.1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -445,11 +456,6 @@ function enhance(){
  let box=document.createElement('div');box.className='columns85'
  const groups=[...list.querySelectorAll(':scope > details.day-block')]
  if(groups.length){groups[0].before(box);box.append(...groups)}
- for(let el of box.children){
- const id=dateKey(selected)+el.querySelector('strong').textContent
- if(folds.has(id))el.open=folds.get(id)
- el.querySelector('summary').addEventListener('click',()=>folds.set(id,!el.open))
- }
  for(let card of list.querySelectorAll('[data-habit-card]'))card.draggable=device85.drag87==='on'&&!card.closest('.pinned87')
  const anchor=parseDate(today());
  let days=Array.from({length:7},(_,i)=>shift(anchor,i-6)),stats=days.map(d=>{let k=dateKey(d);return dailyDisplay(k,eligible(k))}),sum=stats.reduce((s,a)=>s+a.total,0),n=stats.reduce((s,a)=>s+a.n,0)
