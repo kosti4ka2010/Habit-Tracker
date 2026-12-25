@@ -796,7 +796,7 @@ async function accountPanel(mode,uid){
       note(act==='password'?t('Password changed. Generate a fresh backup code.','Пароль змінено. Створи новий резервний код.'):t('Saved.','Збережено.'));
     });
   };
-  document.body.append(box);box.showModal();
+  document.body.append(box);if(mode==="password90")showSecurityPage(box,()=>busy);else box.showModal();
   if(forgot||deleting)draw();else await perform(async()=>{await refresh();note('')});
 }
 

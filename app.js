@@ -288,8 +288,8 @@ const htPrivacy83=(()=>{
    const delay=m=>m===-1?T('Manual','Вручну'):m===0?T('When minimized','При згортанні'):m+T(' min',' хв');
    const method=k=>k==='password'?T('Password','Пароль'):'PIN · '+(k==='pin4'?4:6)+T(' digits',' цифр');
    const name={home:T('App lock','Блокування'),code:c?T('Change code','Змінити код'):T('Set up a code','Створити код'),bio:'Face ID / Touch ID',time:T('Auto-lock','Автоблокування'),off:T('Turn off lock','Вимкнути блокування')};
-   box.innerHTML=`<header><h2>${name[page]}</h2><button type="button" data-close aria-label="${T('Back','Назад')}">${icon('back')}</button></header><p role="status" aria-live="polite"></p><section></section>`;
-   box.scrollTop=0;
+   box.innerHTML=`<button class="settings-back" type="button" ${home?'data-close':'data-screen="home"'}>${icon('back')}${home?T('Security','Безпека'):name.home}</button><h1>${name[page]}</h1><p role="status" aria-live="polite"></p><section></section>`;
+   box.scrollTop=0;if(box.open)document.querySelector("main").scrollTop=0;
    const section=box.querySelector('section');
    if(c?.invalid||!supported()){section.textContent=T('Unavailable in this browser','Недоступно в цьому браузері');return}
    if(home){
@@ -300,7 +300,7 @@ const htPrivacy83=(()=>{
     ${c?`<button class="sDanger" data-screen="off">${name.off}</button>`:''}`;
     return
    }
-   section.innerHTML=back83()+`<form data-config>
+   section.innerHTML=`<form data-config>
    ${c?field(T('Current app code','Поточний код застосунку'),'current',c.kind):''}
    ${code?`<label>${T('Choose a method','Спосіб блокування')}<select name="kind">${['pin4','pin6','password'].map(k=>`<option value="${k}" ${(c?.kind||'pin6')===k?'selected':''}>${method(k)}</option>`).join('')}</select></label><div data-fields></div><p class="hint">${T('Passwords need 8–128 characters. Save the new recovery code on the next screen.','Для пароля потрібно 8–128 символів. На наступному екрані збережи новий код відновлення.')}</p><button class="primary">${T('Continue','Далі')}</button>`:timing?`<label>${T('Lock automatically','Коли блокувати')}<select name="minutes">${delays.map(m=>`<option value="${m}" ${c.minutes===m?'selected':''}>${delay(m)}</option>`).join('')}</select></label><label class="ht83-check"><input name="cover" type="checkbox" ${c.cover?'checked':''}>${T('Hide in app switcher when possible','Ховати вміст при згортанні, якщо можливо')}</label><button class="primary">${T('Save','Зберегти')}</button>`:page==='off'?`<p>${T('Anyone using this device will be able to open the tracker.','Кожен, хто користується пристроєм, зможе відкрити застосунок.')}</p><button type="button" data-disable class="sDanger">${name.off}</button>`:`<p class="hint">${T('Your device chooses Face ID, Touch ID or its screen code.','Пристрій запропонує Face ID, Touch ID або свій код.')}</p>`}</form>`;
    const f=box.querySelector('form');
@@ -326,7 +326,7 @@ bio.textContent=c.bio?T('Disable','Вимкнути'):T('Enable','Увімкну
    }catch{note(T('Could not prepare lock.','Не вдалося налаштувати блокування.'))}finally{busy=false}};
    f.querySelector('[data-disable]')?.addEventListener('click',async()=>{if(busy||locked)return;busy=true;try{if(await verifyCurrent()&&box.open&&!locked){set(null);clearTimeout(timer);draw();render()}}catch{note(T('Could not save settings.','Не вдалося зберегти налаштування.'))}finally{busy=false}});
   }
-  box.addEventListener('click',e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}if(e.target.closest('[data-close]')&&!busy)box.close();if(e.target.closest('[data-lock-now]')&&!busy)lock()});box.addEventListener('cancel',e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}if(busy)e.preventDefault()});box.addEventListener('close',()=>{box.replaceChildren();box.remove();settingsBox=null});draw();box.showModal();
+  box.addEventListener('click',e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}if(e.target.closest('[data-close]')&&!busy)box.close();if(e.target.closest('[data-lock-now]')&&!busy)lock()});box.addEventListener('cancel',e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}if(busy)e.preventDefault()});box.addEventListener('close',()=>{box.replaceChildren();box.remove();settingsBox=null});draw();showSecurityPage(box,()=>busy);
  }
  function init(){
   const css=document.createElement('style');css.textContent=`html[data-ht83-mask] body>:not(#ht83-lock):not(script):not(style),html[data-ht83-mask] dialog:not(#ht83-lock)::backdrop{visibility:hidden!important}html[data-ht83-mask] body{background:#121214!important}#ht83-lock{border:0;background:#121214;color:#fff;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}#ht83-lock::backdrop{background:#121214}#ht83-lock .ht83-lockcard{max-width:390px;margin:12vh auto 0;display:grid;gap:14px;text-align:center}#ht83-lock h1,#ht83-lock h2{margin:0}#ht83-lock form,#ht83-settings form{display:grid;gap:12px}#ht83-lock input{width:100%;box-sizing:border-box;text-align:center;font-size:22px;background:#29292e;color:#fff;border:1px solid #777;border-radius:14px;padding:12px}#ht83-lock button{padding:12px;border-radius:14px}#ht83-lock .primary{background:#fff;color:#151515}#ht83-lock .settings-action{background:#29292e;color:#fff}#ht83-lock small{color:#b8b8bd}#ht83-lock .ht83-icon svg{width:52px;height:52px}#ht83-settings{width:min(92vw,520px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-settings header{display:flex;align-items:center;justify-content:space-between;gap:8px}#ht83-settings h2{margin:0}#ht83-settings section{display:grid;gap:12px;padding:14px 0;border-top:1px solid #8884}#ht83-settings label{display:grid;gap:6px}#ht83-settings .ht83-check{display:flex;align-items:center;gap:8px}#ht83-settings code{display:block;padding:14px;overflow-wrap:anywhere;font-size:17px;user-select:all}#ht83-settings button{min-height:42px}#ht83-settings input:not([type=checkbox]),#ht83-settings select{width:100%;box-sizing:border-box}`;document.head.append(css);
@@ -361,9 +361,9 @@ const htAccount83=(()=>{
  function row(x,alertOnly=false){const unknown=tr('Unknown','Невідомо');return `<article class="ht83-device"><b>${E(x.platform||unknown)} · ${E(x.browser||unknown)}</b><small>${E(date(x.started))}</small><small>${tr('Approx. place at first observation','Приблизне місце при першій перевірці')}: ${E([x.city,x.country].filter(Boolean).join(', ')||unknown)}</small><small>${x.current?tr('This session','Поточна сесія'):x.active?tr('Active','Активна'):tr('Ended','Завершена')}</small>${x.alert&&!x.current?`<div class="ht83-actions">${btn('ack:'+x.key,tr('This was me','Це був я'))}${btn('reject:'+x.key,tr('This was not me','Це був не я'))}</div>`:!alertOnly&&x.active&&!x.current?btn('end:'+x.key,tr('End session','Завершити сесію')):''}</article>`}
  function note(s){const el=box?.querySelector('[role=status]');if(el)el.textContent=s}
  function close(){if(box?.open)box.close()}
- function title(s){box.querySelector('h2').textContent=s}
+ function title(s){box.querySelector('h1,h2').textContent=s}
  function body(s){box.querySelector('section').innerHTML=s}
- function draw(mode='overview',item){if(!box)return;box.scrollTop=0;note('');const u=account();
+ function draw(mode='overview',item){if(!box)return;if(box.classList.contains('securityPage'))document.querySelector('main').scrollTop=0;box.scrollTop=0;note('');const u=account();
   if(mode==='recovery'||!u){title(tr('Emergency Recovery Kit','Резервні коди акаунта'));body(`<p>${tr('Use one of your ten saved account codes to reset your password. This is not the local screen recovery code. All active sessions will be signed out.','Використай один із десяти збережених кодів акаунта, щоб відновити пароль. Це не код локального екрана. Усі активні сеанси буде завершено.')}</p><form data-ht83-form="recover_kit">${field(tr('Username','Логін'),'username','text','autocomplete="username" maxlength="32"')}${field(tr('Recovery code','Резервний код'),'code','password','autocomplete="off" maxlength="40"')}${field(tr('New password (8+ characters)','Новий пароль (від 8 символів)'),'next','password','autocomplete="new-password" minlength="8" maxlength="128"')}${field(tr('Repeat password','Повтори пароль'),'repeat','password','autocomplete="new-password" minlength="8" maxlength="128"')}<button class="primary" type="submit">${tr('Reset password','Відновити пароль')}</button></form>`);return}
   if(mode==='alert'&&item){title(tr('New account login','Новий вхід в акаунт'));body(`<p>${tr('A new or unrecognized session was detected. Device and location details are approximate and may be unavailable.','Виявлено новий або нерозпізнаний сеанс. Дані пристрою та місце приблизні й можуть бути недоступними.')}</p>${row(item,true)}`);return}
   title(tr('Account security','Безпека акаунта'));
@@ -393,7 +393,7 @@ ${cache.key?'':`<label class="ht83-loc"><input type="checkbox" name="dual" ${kit
  function reveal(codes,owner=false,expiry){if(!box)return;box.scrollTop=0;const output=codes.join('\n');title(owner?tr('Temporary recovery code','Тимчасовий код відновлення'):tr('Save your recovery kit','Збережи резервний комплект'));body(`<p>${owner?tr('Share only with the verified account owner. Expires at ','Передай лише перевіреному власнику акаунта. Діє до ')+E(date(expiry)):tr('Shown once. Save all codes somewhere safe. Do not share them.','Показуються лише раз. Збережи всі коди в безпечному місці. Нікому не передавай їх.')}</p><pre class="ht83-codes">${E(output)}</pre>${btn('download',tr('Download text file','Завантажити текстовий файл'),'primary')}${btn('done',tr('Done','Готово'))}`);const generationBox=box;box.querySelector('[data-ht83-action=download]').onclick=()=>{if(box!==generationBox||masked())return;file('Habit Tracker — '+(owner?'temporary account recovery':'Emergency Recovery Kit')+'\n'+(owner?'Expires: '+new Date(expiry*1000).toISOString()+'\n':'')+output+'\n',owner?'Habit-Tracker-temporary-recovery.txt':'Habit-Tracker-emergency-recovery-kit.txt')};}
  async function refresh(id){if(!id)return false;const b=await call('check',{device:device(),location:loc()},id);if(account()?.id!==id)return false;cache=b;cache.account=id;last=Date.now();return true}
  async function open(mode='overview',item){if(!cloudEnabled||masked()||box?.open)return;const u=account();if(!u&&mode!=='recovery')mode='recovery';current=u?.id||null;const d=document.createElement('dialog');d.id='ht83-account';d.innerHTML=`<header><h2>${tr('Account security','Безпека акаунта')}</h2><button type="button" data-ht83-action="close" aria-label="${tr('Back','Назад')}">${icon('back')}</button></header><p role="status" aria-live="polite"></p><section></section>`;box=d;document.body.append(d);d.addEventListener('close',()=>{d.replaceChildren();d.remove();if(box===d)box=null;refreshSecurity90()});d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
-  d.onclick=async e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}const b=e.target.closest('[data-ht83-action]');if(!b||busy)return;const [act,k]=b.dataset.ht83Action.split(':');if(act==='close')return close();if(act==='download')return;if(act==='done'){draw();return}if(act==='manage'){close();setTimeout(()=>{if(!masked()&&account()?.id===current)accountPanel('manage')},100);return}if(!current||account()?.id!==current)return;if(['reject','end'].includes(act)&&!confirm(tr('End this session?','Завершити цей сеанс?')))return;busy=true;try{if(['ack','reject','end'].includes(act))await call({ack:'ack_login',reject:'reject_login',end:'end_session'}[act],{key:k},current);await refresh(current);if(!d.open)return;draw('sessions');if(act==='reject'){note(tr('The session was revoked if active. Change your password and regenerate your recovery kit.','Сеанс завершено, якщо був активним. Зміни пароль і створи новий резервний комплект.'));d.querySelector('section').insertAdjacentHTML('afterbegin',btn('manage',tr('Manage account / change password','Керування акаунтом / зміна пароля'),'primary'))}}catch(err){note(message(err))}finally{busy=false}};
+  d.onclick=async e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}const b=e.target.closest('[data-ht83-action]');if(!b||busy)return;const [act,k]=b.dataset.ht83Action.split(':');if(act==='close')return close();if(act==='download')return;if(act==='done'){if(d.classList.contains('securityPage'))close();else draw();return}if(act==='manage'){close();setTimeout(()=>{if(!masked()&&account()?.id===current)accountPanel('manage')},100);return}if(!current||account()?.id!==current)return;if(['reject','end'].includes(act)&&!confirm(tr('End this session?','Завершити цей сеанс?')))return;busy=true;try{if(['ack','reject','end'].includes(act))await call({ack:'ack_login',reject:'reject_login',end:'end_session'}[act],{key:k},current);await refresh(current);if(!d.open)return;draw('sessions');if(act==='reject'){note(tr('The session was revoked if active. Change your password and regenerate your recovery kit.','Сеанс завершено, якщо був активним. Зміни пароль і створи новий резервний комплект.'));d.querySelector('section').insertAdjacentHTML('afterbegin',btn('manage',tr('Manage account / change password','Керування акаунтом / зміна пароля'),'primary'))}}catch(err){note(message(err))}finally{busy=false}};
   d.onchange=e=>{if(e.target.matches('[data-ht83-location]')){try{localStorage.setItem(LOC,e.target.checked?'1':'0');note(tr('Saved for future logins.','Збережено для майбутніх входів.'))}catch{note(tr('Cannot save this preference.','Не вдалося зберегти налаштування.'))}}};
   d.onsubmit=async e=>{const f=e.target.closest('[data-ht83-form]');if(!f)return;e.preventDefault();e.stopPropagation();if(busy||masked())return;const act=f.dataset.ht83Form,v=Object.fromEntries(new FormData(f));if(act==='recover_kit'&&(v.next!==v.repeat||[...v.next].length<8)){note(tr('Passwords must match and be at least 8 characters.','Паролі мають збігатися й містити від 8 символів.'));return}delete v.repeat;if(act==='generate_kit'&&!confirm(tr('Generate a new kit and revoke the old one?','Створити новий комплект і анулювати старий?')))return;if(act==='owner_issue_recovery'&&!confirm(tr('I verified the user and understand this code enables a password reset.','Я перевірив користувача й розумію, що цей код дозволяє змінити пароль.')))return;for(const el of f.querySelectorAll('input[type=password]'))el.value='';busy=true;try{if(act==='enroll'||act==='remove'){
  const u=account();if(!u||u.id!==current)return;
@@ -405,7 +405,7 @@ ${cache.key?'':`<label class="ht83-loc"><input type="checkbox" name="dual" ${kit
  return
 }
 const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())return;if(act==='recover_kit'){body(`<p>${tr('Password reset. All sessions have been signed out. Sign in with your new password.','Пароль відновлено. Усі сеанси завершено. Увійди з новим паролем.')}</p>${btn('close',tr('Done','Готово'),'primary')}`);return}if(account()?.id!==current)return;await refresh(current);if(!d.open||masked())return;reveal(act==='generate_kit'?r.codes:[r.code],act==='owner_issue_recovery',r.expires)}catch(err){note(message(err))}finally{busy=false}};
-  d.showModal();if(mode==='recovery'||mode==='alert'){draw(mode,item);return}try{await refresh(current);if(d.open&&account()?.id===current)draw(['key','kit','sessions','owner'].includes(mode)?mode:'overview')}catch(err){note(message(err))}
+  if(mode==='alert')d.showModal();else showSecurityPage(d,()=>busy);if(mode==='recovery'||mode==='alert'){draw(mode,item);return}try{await refresh(current);if(d.open&&account()?.id===current)draw(['key','kit','sessions','owner'].includes(mode)?mode:'overview')}catch(err){note(message(err))}
  }
  async function monitor(){const u=account();if(!u){cache=null;last=0;alerted.clear();return}if(pending||document.hidden||masked())return;if(cache?.account!==u.id){cache=null;last=0;alerted.clear()}if(Date.now()-last<40000)return;pending=true;try{if(!await refresh(u.id))return;cache.account=u.id;const alert=cache.history.find(x=>x.alert&&!alerted.has(x.key));if(alert&&!document.querySelector('dialog[open]')&&!masked()&&!document.hidden){alerted.add(alert.key);open('alert',alert)}}catch{}finally{pending=false}}
  function init(){const style=document.createElement('style');style.textContent=`#ht83-account{width:min(92vw,540px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-account header{display:flex;justify-content:space-between;align-items:center;gap:10px}#ht83-account h2,#ht83-account h3{margin:0}#ht83-account section,#ht83-account form,#ht83-account .ht83-section{display:grid;gap:12px}#ht83-account .ht83-section{border-top:1px solid #8884;padding-top:14px}#ht83-account label{display:grid;gap:6px}#ht83-account input:not([type=checkbox]){width:100%;box-sizing:border-box}#ht83-account .ht83-loc{display:flex;align-items:center;gap:10px}#ht83-account .ht83-device{display:grid;gap:5px;padding:12px;border:1px solid #8884;border-radius:14px}#ht83-account .ht83-actions{display:grid;gap:8px}#ht83-account .ht83-codes{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;background:var(--card);border-radius:12px}#ht83-account button{min-height:42px}`;document.head.append(style);
@@ -455,7 +455,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 3</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 3.1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -517,30 +517,26 @@ document.documentElement.removeAttribute('data-starting');
 if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
 if(cloudEnabled)cloudCheck();
 
-// A second paint surface behind the fixed body covers iOS safe areas even
-// when the visual viewport and layout viewport differ during a resize.
-;(()=>{
- const root=document.documentElement, main=document.querySelector('main')
- const scroll=()=>root.toggleAttribute('data-scrolled90',main.scrollTop>16)
- main.addEventListener('scroll',scroll,{passive:true})
- scroll()
- if(!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))return
- let scheduled=false
- function paint(){
-  scheduled=false
-  const s=getComputedStyle(document.body)
-  root.style.backgroundColor=s.backgroundColor
-  root.style.backgroundImage=s.backgroundImage
-  root.style.backgroundSize=s.backgroundSize
-  root.style.backgroundRepeat=s.backgroundRepeat
-  root.style.backgroundPosition=s.backgroundPosition
+function showSecurityPage(box,isBusy){
+ if(tab!=='settings'||!['security90','owner'].includes(settingsSection)){box.showModal();return}
+ const main=document.querySelector('main'), top=main.scrollTop
+ const parent=settingsSection
+ box.isBusy=isBusy
+ box.classList.add('securityPage','settings-page','settings-detail')
+ const head=box.querySelector('header')
+ if(head){
+  const title=document.createElement('h1'),back=head.querySelector('button')
+  title.textContent=head.querySelector('h2').textContent
+  title.id=head.querySelector('h2').id
+  back.className='settings-back'
+  back.removeAttribute('aria-label')
+  back.innerHTML=icon('back')+(parent==='owner'?ct('Owner dashboard','Панель власника'):ct('Security','Безпека'))
+  head.replaceWith(back,title)
  }
- function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(paint)}}
- const observer=new MutationObserver(queue)
- observer.observe(root,{attributes:true,attributeFilter:['data-background','data-theme-pack','data-resolved-theme','data-holiday','data-winter-bg','data-carbon86','data-liquid86']})
- observer.observe(document.body,{attributes:true,attributeFilter:['class','style']})
- window.addEventListener('resize',queue)
- window.addEventListener('pageshow',queue)
- document.body.addEventListener('transitionend',e=>{if(e.target===document.body)queue()})
- paint()
-})()
+ main.append(box)
+ box.addEventListener('close',()=>{
+  if(tab==='settings'&&settingsSection===parent)main.scrollTop=top
+ },{once:true})
+ box.show()
+ main.scrollTop=0
+}

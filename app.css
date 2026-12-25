@@ -1365,21 +1365,6 @@ body .ht-pull-refresh[data-phase] .ht-pull-icon{color:inherit;filter:drop-shadow
 }
 @keyframes tap90{from{transform:scale(.85)}65%{transform:scale(1.04)}to{transform:scale(1)}}
 
-/* Alpha 3. Extend paint only. Keep the viewport, tab bar and scroll geometry independent. */
-@media (display-mode:standalone){
- html:not([data-starting]){background:var(--edge90,var(--bg))}
- html:root body{background-attachment:scroll!important}
- body::after{content:"";position:fixed;pointer-events:none;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:8;background:linear-gradient(#0006,transparent)}
- html[data-scrolled90] body::after{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:#0005}
-}
-@media(max-width:760px){
- .settings-page>h1,.header h1{transform-origin:left center}
- html[data-scrolled90] :is(.settings-page>h1,.header h1){transform:scale(.86)}
-}
-@media(prefers-reduced-motion:no-preference){
- .settings-page>h1,.header h1{transition:transform .18s ease-out}
- body{transition:background-color .18s}
-}
 html body :is(#ht83-settings,#ht83-account,#accountPanel) header{
  background:transparent!important;position:static;justify-content:flex-start;gap:8px;display:flex;align-items:center
 }
@@ -1393,3 +1378,21 @@ html body :is(#ht83-settings,#ht83-account) .sTile{background:transparent}
  html body dialog:is(#ht83-settings,#ht83-account){height:100%;padding-top:env(safe-area-inset-top,0px)}
  html body dialog:is(#ht83-settings,#ht83-account) header{padding-top:10px}
 }
+
+/* Security pages share the settings scrollport, wallpaper and tab bar. */
+main:has(>dialog.securityPage[open]) > :is(#view,#notice,.header){display:none!important}
+html body main > dialog.securityPage[open]:is(#ht83-settings,#ht83-account,#accountPanel){
+ display:block!important;position:static!important;inset:auto!important;
+ width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;
+ overflow:visible!important;margin:0!important;padding:6px 0 0!important;
+ border:0!important;border-radius:0!important;background:transparent!important;color:var(--ink);
+ box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back{
+ width:auto;display:flex;background:transparent!important;box-shadow:none!important;border:0;
+ padding:10px 0;font-size:16px;color:var(--accent-readable,var(--accent));font-weight:600
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back svg{width:19px;height:19px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel) h1{font-size:32px;margin:6px 0 20px;line-height:1.12;letter-spacing:-1.25px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:var(--card);border:1px solid var(--line);border-radius:20px}
+html[data-liquid86] body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:color-mix(in srgb,var(--card) 48%,transparent);border-color:var(--glass-edge);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
