@@ -282,12 +282,13 @@ const htPrivacy83=(()=>{
  function saveFile(text,name){const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  function open(){if(locked||settingsBox?.open)return;settingsBox=document.createElement('dialog');settingsBox.id='ht83-settings';document.body.append(settingsBox);
   const box=settingsBox;
+  box.addEventListener('close',refreshSecurity90)
   function draw(page='home'){
    const c=cfg,home=page==='home',code=page==='code',timing=page==='time';
    const delay=m=>m===-1?T('Manual','Вручну'):m===0?T('When minimized','При згортанні'):m+T(' min',' хв');
    const method=k=>k==='password'?T('Password','Пароль'):'PIN · '+(k==='pin4'?4:6)+T(' digits',' цифр');
    const name={home:T('App lock','Блокування'),code:c?T('Change code','Змінити код'):T('Set up a code','Створити код'),bio:'Face ID / Touch ID',time:T('Auto-lock','Автоблокування'),off:T('Turn off lock','Вимкнути блокування')};
-   box.innerHTML=`<header><h2>${name[page]}</h2><button type="button" data-close aria-label="${T('Close','Закрити')}">×</button></header><p role="status" aria-live="polite"></p><section></section>`;
+   box.innerHTML=`<header><h2>${name[page]}</h2><button type="button" data-close aria-label="${T('Back','Назад')}">${icon('back')}</button></header><p role="status" aria-live="polite"></p><section></section>`;
    box.scrollTop=0;
    const section=box.querySelector('section');
    if(c?.invalid||!supported()){section.textContent=T('Unavailable in this browser','Недоступно в цьому браузері');return}
@@ -329,7 +330,7 @@ bio.textContent=c.bio?T('Disable','Вимкнути'):T('Enable','Увімкну
  }
  function init(){
   const css=document.createElement('style');css.textContent=`html[data-ht83-mask] body>:not(#ht83-lock):not(script):not(style),html[data-ht83-mask] dialog:not(#ht83-lock)::backdrop{visibility:hidden!important}html[data-ht83-mask] body{background:#121214!important}#ht83-lock{border:0;background:#121214;color:#fff;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}#ht83-lock::backdrop{background:#121214}#ht83-lock .ht83-lockcard{max-width:390px;margin:12vh auto 0;display:grid;gap:14px;text-align:center}#ht83-lock h1,#ht83-lock h2{margin:0}#ht83-lock form,#ht83-settings form{display:grid;gap:12px}#ht83-lock input{width:100%;box-sizing:border-box;text-align:center;font-size:22px;background:#29292e;color:#fff;border:1px solid #777;border-radius:14px;padding:12px}#ht83-lock button{padding:12px;border-radius:14px}#ht83-lock .primary{background:#fff;color:#151515}#ht83-lock .settings-action{background:#29292e;color:#fff}#ht83-lock small{color:#b8b8bd}#ht83-lock .ht83-icon svg{width:52px;height:52px}#ht83-settings{width:min(92vw,520px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-settings header{display:flex;align-items:center;justify-content:space-between;gap:8px}#ht83-settings h2{margin:0}#ht83-settings section{display:grid;gap:12px;padding:14px 0;border-top:1px solid #8884}#ht83-settings label{display:grid;gap:6px}#ht83-settings .ht83-check{display:flex;align-items:center;gap:8px}#ht83-settings code{display:block;padding:14px;overflow-wrap:anywhere;font-size:17px;user-select:all}#ht83-settings button{min-height:42px}#ht83-settings input:not([type=checkbox]),#ht83-settings select{width:100%;box-sizing:border-box}`;document.head.append(css);
-  lockRow85=()=>`<button class="settings-row" data-ht83-open><span class="settings-icon" style="--section-color:#397b9b">${icon('lock85')}</span><span class="settings-text"><b>${T('App lock','Блокування застосунку')}</b><small>${T('PIN · Face ID · Touch ID','PIN · Face ID · Touch ID')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`;
+  lockRow85=()=>`<button class="settings-row" data-ht83-open><span class="settings-icon" style="--section-color:#397b9b">${icon('lock85')}</span><span class="settings-text"><b>${T('App lock','Блокування застосунку')}</b><small>${cfg&&!cfg.invalid?T('On · Manage lock','Увімкнено · Керувати'):T('Set up a PIN or password','Створити PIN або пароль')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`;
   document.addEventListener('click',e=>{if(e.target.closest('[data-ht83-open]')){e.preventDefault();e.stopPropagation();open()}},true);
   for(const ev of ['pointerdown','keydown','touchstart'])document.addEventListener(ev,activity,{passive:true});
   document.addEventListener('visibilitychange',()=>{if(!cfg)return;if(document.hidden){hiddenAt=Date.now();if(cfg.cover)mask(true);if(cfg.minutes===0)lock()}else{if(!locked&&cfg.minutes>=0&&hiddenAt&&Date.now()-hiddenAt>=cfg.minutes*60000)lock();if(!locked){mask(false);last=Date.now();schedule()}hiddenAt=0}});
@@ -371,7 +372,7 @@ const htAccount83=(()=>{
   const labels={key:tr('Passkey','Ключ доступу'),kit:tr('Recovery codes','Резервні коди'),sessions:tr('Devices and logins','Пристрої та входи'),owner:tr('Help a user','Допомогти користувачу')};
   if(labels[mode]){
     title(labels[mode]);
-    body(back83()+({key:`
+    body((['security90','owner'].includes(settingsSection)?'':back83())+({key:`
 ${!cache.key&&!kit.remaining?`<button data-screen="kit" class="settings-action">${tr('Get recovery codes for two-step login','Для входу у два кроки створи резервні коди ›')}</button>`:''}<p class="hint">${tr('One key per account. Changing or resetting the password removes the key and the second step. Save your recovery kit first.','Один ключ на акаунт. Зміна або відновлення пароля вимикає ключ та другий крок. Спочатку збережи резервні коди.')}</p>
 ${cache.key?'<b>'+ (cache.key.dual?tr('Password + passkey','Пароль + ключ доступу'):tr('Password or passkey','Пароль або ключ доступу'))+'</b>':''}
 ${device83.supported()?`<form data-ht83-form="${cache.key?'remove':'enroll'}">
@@ -387,11 +388,11 @@ ${cache.key?'':`<label class="ht83-loc"><input type="checkbox" name="dual" ${kit
     ${tile83('kit',labels.kit,kit.total?tr('Remaining · ','Залишилось · ')+kit.remaining+' / 10'+(kit.remaining<=2?tr(' · Renew',' · Онови комплект'):''):tr('Not created','Не створено'),'#17866a','M5 3h14v18H5zM9 8h6M9 12h6M9 16h3')}
     ${tile83('sessions',labels.sessions,tr('Active sessions · ','Активні сеанси · ')+active,'#8062d6','M3 4h18v13H3zM8 21h8M12 17v4')}
     </div>
-    ${u.role==='owner'?`<small class="hint">${tr('Owner tools','Для власника')}</small><div class="sList">${tile83('owner',labels.owner,tr('Temporary recovery code','Тимчасовий код відновлення'),'#ad6423','M12 3l8 3v6q0 5-8 9-8-4-8-9V6zM9 12l2 2 4-5')}</div>`:''}`)
+    `)
  }
  function reveal(codes,owner=false,expiry){if(!box)return;box.scrollTop=0;const output=codes.join('\n');title(owner?tr('Temporary recovery code','Тимчасовий код відновлення'):tr('Save your recovery kit','Збережи резервний комплект'));body(`<p>${owner?tr('Share only with the verified account owner. Expires at ','Передай лише перевіреному власнику акаунта. Діє до ')+E(date(expiry)):tr('Shown once. Save all codes somewhere safe. Do not share them.','Показуються лише раз. Збережи всі коди в безпечному місці. Нікому не передавай їх.')}</p><pre class="ht83-codes">${E(output)}</pre>${btn('download',tr('Download text file','Завантажити текстовий файл'),'primary')}${btn('done',tr('Done','Готово'))}`);const generationBox=box;box.querySelector('[data-ht83-action=download]').onclick=()=>{if(box!==generationBox||masked())return;file('Habit Tracker — '+(owner?'temporary account recovery':'Emergency Recovery Kit')+'\n'+(owner?'Expires: '+new Date(expiry*1000).toISOString()+'\n':'')+output+'\n',owner?'Habit-Tracker-temporary-recovery.txt':'Habit-Tracker-emergency-recovery-kit.txt')};}
- async function refresh(id){if(!id)return false;const b=await call('check',{device:device(),location:loc()},id);if(account()?.id!==id)return false;cache=b;last=Date.now();return true}
- async function open(mode='overview',item){if(!cloudEnabled||masked()||box?.open)return;const u=account();if(!u&&mode!=='recovery')mode='recovery';current=u?.id||null;const d=document.createElement('dialog');d.id='ht83-account';d.innerHTML=`<header><h2>${tr('Account security','Безпека акаунта')}</h2><button type="button" data-ht83-action="close" aria-label="${tr('Close','Закрити')}">×</button></header><p role="status" aria-live="polite"></p><section></section>`;box=d;document.body.append(d);d.addEventListener('close',()=>{d.replaceChildren();d.remove();if(box===d)box=null});d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ async function refresh(id){if(!id)return false;const b=await call('check',{device:device(),location:loc()},id);if(account()?.id!==id)return false;cache=b;cache.account=id;last=Date.now();return true}
+ async function open(mode='overview',item){if(!cloudEnabled||masked()||box?.open)return;const u=account();if(!u&&mode!=='recovery')mode='recovery';current=u?.id||null;const d=document.createElement('dialog');d.id='ht83-account';d.innerHTML=`<header><h2>${tr('Account security','Безпека акаунта')}</h2><button type="button" data-ht83-action="close" aria-label="${tr('Back','Назад')}">${icon('back')}</button></header><p role="status" aria-live="polite"></p><section></section>`;box=d;document.body.append(d);d.addEventListener('close',()=>{d.replaceChildren();d.remove();if(box===d)box=null;refreshSecurity90()});d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   d.onclick=async e=>{const a=e.target.closest('[data-screen]');if(a&&!busy){draw(a.dataset.screen);return}const b=e.target.closest('[data-ht83-action]');if(!b||busy)return;const [act,k]=b.dataset.ht83Action.split(':');if(act==='close')return close();if(act==='download')return;if(act==='done'){draw();return}if(act==='manage'){close();setTimeout(()=>{if(!masked()&&account()?.id===current)accountPanel('manage')},100);return}if(!current||account()?.id!==current)return;if(['reject','end'].includes(act)&&!confirm(tr('End this session?','Завершити цей сеанс?')))return;busy=true;try{if(['ack','reject','end'].includes(act))await call({ack:'ack_login',reject:'reject_login',end:'end_session'}[act],{key:k},current);await refresh(current);if(!d.open)return;draw('sessions');if(act==='reject'){note(tr('The session was revoked if active. Change your password and regenerate your recovery kit.','Сеанс завершено, якщо був активним. Зміни пароль і створи новий резервний комплект.'));d.querySelector('section').insertAdjacentHTML('afterbegin',btn('manage',tr('Manage account / change password','Керування акаунтом / зміна пароля'),'primary'))}}catch(err){note(message(err))}finally{busy=false}};
   d.onchange=e=>{if(e.target.matches('[data-ht83-location]')){try{localStorage.setItem(LOC,e.target.checked?'1':'0');note(tr('Saved for future logins.','Збережено для майбутніх входів.'))}catch{note(tr('Cannot save this preference.','Не вдалося зберегти налаштування.'))}}};
   d.onsubmit=async e=>{const f=e.target.closest('[data-ht83-form]');if(!f)return;e.preventDefault();e.stopPropagation();if(busy||masked())return;const act=f.dataset.ht83Form,v=Object.fromEntries(new FormData(f));if(act==='recover_kit'&&(v.next!==v.repeat||[...v.next].length<8)){note(tr('Passwords must match and be at least 8 characters.','Паролі мають збігатися й містити від 8 символів.'));return}delete v.repeat;if(act==='generate_kit'&&!confirm(tr('Generate a new kit and revoke the old one?','Створити новий комплект і анулювати старий?')))return;if(act==='owner_issue_recovery'&&!confirm(tr('I verified the user and understand this code enables a password reset.','Я перевірив користувача й розумію, що цей код дозволяє змінити пароль.')))return;for(const el of f.querySelectorAll('input[type=password]'))el.value='';busy=true;try{if(act==='enroll'||act==='remove'){
@@ -404,10 +405,21 @@ ${cache.key?'':`<label class="ht83-loc"><input type="checkbox" name="dual" ${kit
  return
 }
 const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())return;if(act==='recover_kit'){body(`<p>${tr('Password reset. All sessions have been signed out. Sign in with your new password.','Пароль відновлено. Усі сеанси завершено. Увійди з новим паролем.')}</p>${btn('close',tr('Done','Готово'),'primary')}`);return}if(account()?.id!==current)return;await refresh(current);if(!d.open||masked())return;reveal(act==='generate_kit'?r.codes:[r.code],act==='owner_issue_recovery',r.expires)}catch(err){note(message(err))}finally{busy=false}};
-  d.showModal();if(mode==='recovery'||mode==='alert'){draw(mode,item);return}try{await refresh(current);if(d.open&&account()?.id===current)draw()}catch(err){note(message(err))}
+  d.showModal();if(mode==='recovery'||mode==='alert'){draw(mode,item);return}try{await refresh(current);if(d.open&&account()?.id===current)draw(['key','kit','sessions','owner'].includes(mode)?mode:'overview')}catch(err){note(message(err))}
  }
  async function monitor(){const u=account();if(!u){cache=null;last=0;alerted.clear();return}if(pending||document.hidden||masked())return;if(cache?.account!==u.id){cache=null;last=0;alerted.clear()}if(Date.now()-last<40000)return;pending=true;try{if(!await refresh(u.id))return;cache.account=u.id;const alert=cache.history.find(x=>x.alert&&!alerted.has(x.key));if(alert&&!document.querySelector('dialog[open]')&&!masked()&&!document.hidden){alerted.add(alert.key);open('alert',alert)}}catch{}finally{pending=false}}
  function init(){const style=document.createElement('style');style.textContent=`#ht83-account{width:min(92vw,540px);max-height:85dvh;overflow:auto;border-radius:24px;padding:20px}#ht83-account header{display:flex;justify-content:space-between;align-items:center;gap:10px}#ht83-account h2,#ht83-account h3{margin:0}#ht83-account section,#ht83-account form,#ht83-account .ht83-section{display:grid;gap:12px}#ht83-account .ht83-section{border-top:1px solid #8884;padding-top:14px}#ht83-account label{display:grid;gap:6px}#ht83-account input:not([type=checkbox]){width:100%;box-sizing:border-box}#ht83-account .ht83-loc{display:flex;align-items:center;gap:10px}#ht83-account .ht83-device{display:grid;gap:5px;padding:12px;border:1px solid #8884;border-radius:14px}#ht83-account .ht83-actions{display:grid;gap:8px}#ht83-account .ht83-codes{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;background:var(--card);border-radius:12px}#ht83-account button{min-height:42px}`;document.head.append(style);
+  const entry90=(attr,label,desc,ic,color)=>'<button class="settings-row" '+attr+'><span class="settings-icon" style="--section-color:'+color+'">'+icon(ic)+'</span><span class="settings-text"><b>'+label+'</b><small>'+desc+'</small></span><span class="settings-chevron">'+icon('chevron')+'</span></button>'
+  ownerHelp90=()=>'<div class="card settings-group">'+entry90('data-ht83-account="owner"',tr('Help a user','Допомогти користувачу'),tr('Temporary recovery code','Тимчасовий код відновлення'),'shield','#ad6423')+'</div>'
+  accountRows90=()=>{
+    if(!cloudEnabled)return ''
+    const u=account(), c=u&&cache?.account===u.id?cache:null
+    return '<h2>'+tr('Account','Акаунт')+(u?' · @'+E(u.username):'')+'</h2><div class="card settings-group">'+(!u?securityRow85():
+    entry90('data-cloud="password90"',tr('Change password','Змінити пароль'),tr('For your cloud account','Для хмарного акаунта'),'lock85','#5073bc')+
+    entry90('data-ht83-account="key"',tr('Passkey','Ключ доступу'),c?(c.key?tr('Set up','Налаштовано'):tr('Not set up','Не налаштовано')):tr('Sign-in options','Способи входу'),'shield','#397b9b')+
+    entry90('data-ht83-account="kit"',tr('Recovery codes','Резервні коди'),c?.kit?.total?tr('Remaining · ','Залишилось · ')+c.kit.remaining+' / '+c.kit.total:tr('Restore access','Відновлення доступу'),'habits','#17866a')+
+    entry90('data-ht83-account="sessions"',tr('Devices and logins','Пристрої та входи'),tr('Active sessions','Активні сеанси')+(c?.history?' · '+c.history.filter(x=>x.active).length:''),'today','#8062d6'))+'</div>'
+  }
   securityRow85=()=>{if(!cloudEnabled)return '';const u=account();return `<button class="settings-row" data-ht83-account="${u?'overview':'recovery'}"><span class="settings-icon" style="--section-color:#5073bc">${icon('shield')}</span><span class="settings-text"><b>${u?tr('Account security','Безпека акаунта'):tr('Emergency account recovery','Відновлення акаунта')}</b><small>${u?tr('Devices · recovery kit','Пристрої · резервні коди'):tr('Use a saved kit code','Використай збережений код')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`};
   const previousAccount=cloudAccountView;cloudAccountView=function(){const h=previousAccount();return cloudEnabled?h+`<div class="card">${btnAccount(account()?'overview':'recovery',account()?tr('Account security','Безпека акаунта'):tr('Recover with emergency kit','Відновити через резервний комплект'))}</div>`:h};
   const btnAccount=(mode,text)=>`<button type="button" data-ht83-account="${mode}" class="settings-action">${text}</button>`;
@@ -443,7 +455,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 2</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 3</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -504,3 +516,31 @@ apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboa
 document.documentElement.removeAttribute('data-starting');
 if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
 if(cloudEnabled)cloudCheck();
+
+// A second paint surface behind the fixed body covers iOS safe areas even
+// when the visual viewport and layout viewport differ during a resize.
+;(()=>{
+ const root=document.documentElement, main=document.querySelector('main')
+ const scroll=()=>root.toggleAttribute('data-scrolled90',main.scrollTop>16)
+ main.addEventListener('scroll',scroll,{passive:true})
+ scroll()
+ if(!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))return
+ let scheduled=false
+ function paint(){
+  scheduled=false
+  const s=getComputedStyle(document.body)
+  root.style.backgroundColor=s.backgroundColor
+  root.style.backgroundImage=s.backgroundImage
+  root.style.backgroundSize=s.backgroundSize
+  root.style.backgroundRepeat=s.backgroundRepeat
+  root.style.backgroundPosition=s.backgroundPosition
+ }
+ function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(paint)}}
+ const observer=new MutationObserver(queue)
+ observer.observe(root,{attributes:true,attributeFilter:['data-background','data-theme-pack','data-resolved-theme','data-holiday','data-winter-bg','data-carbon86','data-liquid86']})
+ observer.observe(document.body,{attributes:true,attributeFilter:['class','style']})
+ window.addEventListener('resize',queue)
+ window.addEventListener('pageshow',queue)
+ document.body.addEventListener('transitionend',e=>{if(e.target===document.body)queue()})
+ paint()
+})()

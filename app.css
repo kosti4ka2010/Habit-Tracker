@@ -1364,3 +1364,32 @@ body .ht-pull-refresh[data-phase] .ht-pull-icon{color:inherit;filter:drop-shadow
  :root[data-motion=full] .feedback90{animation:tap90 210ms ease-out}
 }
 @keyframes tap90{from{transform:scale(.85)}65%{transform:scale(1.04)}to{transform:scale(1)}}
+
+/* Alpha 3. Extend paint only. Keep the viewport, tab bar and scroll geometry independent. */
+@media (display-mode:standalone){
+ html:not([data-starting]){background:var(--edge90,var(--bg))}
+ html:root body{background-attachment:scroll!important}
+ body::after{content:"";position:fixed;pointer-events:none;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:8;background:linear-gradient(#0006,transparent)}
+ html[data-scrolled90] body::after{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:#0005}
+}
+@media(max-width:760px){
+ .settings-page>h1,.header h1{transform-origin:left center}
+ html[data-scrolled90] :is(.settings-page>h1,.header h1){transform:scale(.86)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .settings-page>h1,.header h1{transition:transform .18s ease-out}
+ body{transition:background-color .18s}
+}
+html body :is(#ht83-settings,#ht83-account,#accountPanel) header{
+ background:transparent!important;position:static;justify-content:flex-start;gap:8px;display:flex;align-items:center
+}
+html body :is(#ht83-settings,#ht83-account) header button{order:-1;background:transparent;display:grid;place-items:center;width:44px;height:44px;border:none}
+html body :is(#ht83-settings,#ht83-account) header button svg{width:24px;height:24px}
+html[data-liquid86] body :is(#ht83-settings,#ht83-account,#accountPanel) :is(.sLead,.sList,details,.ht83-device){
+ background:color-mix(in srgb,var(--card) 48%,transparent);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 1px var(--glass-highlight)
+}
+html body :is(#ht83-settings,#ht83-account) .sTile{background:transparent}
+@media(max-width:540px){
+ html body dialog:is(#ht83-settings,#ht83-account){height:100%;padding-top:env(safe-area-inset-top,0px)}
+ html body dialog:is(#ht83-settings,#ht83-account) header{padding-top:10px}
+}
