@@ -1345,3 +1345,22 @@ body .ht-pull-refresh{
 body .ht-pull-refresh[data-phase] .ht-pull-icon{color:inherit;filter:drop-shadow(0 0 4px currentColor)}
 .ht-pull-refresh[data-phase=error] svg{display:none}
 .ht-pull-refresh[data-phase=error] .ht-pull-icon::before{content:"×";font:500 25px/19px system-ui}
+
+/* Everyday: compact feedback, no movement of surrounding content. */
+.nav button[data-tab] svg{width:24px;height:24px;flex-shrink:0}
+.nav button[data-tab].active{font-weight:700}
+.nav button[data-tab]:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+@media (max-width:999px),(hover:none),(pointer:coarse){
+ .nav button[data-tab]{font-size:clamp(9px,2.6vw,12px);line-height:1.16;gap:3px;align-content:center}
+ :root:not([data-liquid86]):not([data-carbon86])[data-theme-pack=classic][data-holiday=off] .nav .nav-pill{background:var(--glass-pill);box-shadow:inset 0 1px 2px var(--glass-highlight)}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=full] .nav:not(.nav-dragging) .nav-pill{transition:transform 260ms cubic-bezier(.22,.78,.27,1)}
+ :root[data-motion=full] .nav:not(.nav-dragging) button[data-tab] svg{transition:transform 145ms ease-out}
+ :root[data-motion=full] .nav:not(.nav-dragging) button[data-tab]:active svg{transform:scale(.9)}
+ :root[data-motion=full] .day-block>summary .release-chevron svg{transition:transform 165ms ease-out}
+ :root[data-motion=full] :is(.calendar-head button,.settings-row,.header #add):active{transform:scale(.982)}
+ :root[data-motion=full] .settings-row:active{background-color:color-mix(in srgb,var(--ink) 6%,transparent)}
+ :root[data-motion=full] .feedback90{animation:tap90 210ms ease-out}
+}
+@keyframes tap90{from{transform:scale(.85)}65%{transform:scale(1.04)}to{transform:scale(1)}}

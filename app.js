@@ -443,7 +443,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 1.1</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 2</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -499,5 +499,8 @@ migratePins87();
 calendarMode=device85.calendar;
 htPrivacy83.init();
 htAccount83.init();
-apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
+apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();
+// The shell is ready without waiting for account or service worker requests.
+document.documentElement.removeAttribute('data-starting');
+if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}
 if(cloudEnabled)cloudCheck();
