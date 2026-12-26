@@ -351,7 +351,7 @@ function cloudAccountView(){
  return `<div class="card pref-group"><b>${activeCloudProfile?ct('Sign in to your account again','Увійди до свого акаунта знову'):reg?ct('Create account (invitation)','Створити акаунт (за запрошенням)'):ct('Sign in','Увійти')}</b>${status}<form id="ht-cloud-form" class="cloud-form">${reg?`<label>${ct('Display name','Ім’я')}<input name="display_name" required maxlength="60" autocomplete="off"></label><label>${ct('Invitation code','Код запрошення')}${secretControl(`<input name="invitation" placeholder="HT-…" type="password" spellcheck="false" autocapitalize="none" autocorrect="off" required maxlength="256" autocomplete="off">`)}</label>`:''}<label>${ct('Username','Логін')}<input name="username" required pattern="[A-Za-z0-9_]{3,32}" maxlength="32" autocapitalize="none" autocomplete="username"></label><label>${ct('Password (8+ characters)','Пароль (від 8 символів)')}${secretControl(`<input name="password" type="password" spellcheck="false" autocapitalize="none" autocorrect="off" required minlength="8" maxlength="128" autocomplete="${reg?'new-password':'current-password'}">`)}</label><button type="submit" class="primary settings-action">${reg?ct('Create account','Створити акаунт'):ct('Sign in','Увійти')}</button>${!reg&&device83.supported()?`<button type="button" class="settings-action" data-use-key>${ct('Sign in with passkey','Увійти з ключем доступу')}</button><small>${ct('Enter your username. For two steps, also enter your password before tapping the passkey button.','Вкажи логін. Для двох кроків також введи пароль перед натисканням кнопки ключа.')}</small>`:''}</form>${reg?'':`<button class="settings-action" data-cloud="forgot">${ct('Forgot password?','Забули пароль?')}</button>`}${activeCloudProfile?`<button data-cloud="leave" class="settings-action">${ct('Return to local profile','До локального профілю')}</button>`:`<button data-cloud="switch-form" class="settings-action">${reg?ct('Back to sign in','Назад до входу'):ct('Create account (invitation)','Створити акаунт (за запрошенням)')}</button>`}${localInfo}</div>`;
 }
 document.addEventListener('submit',e=>{if(e.target.id==='ht-cloud-form')cloudAuth(e)});
-document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='manage'||a==='forgot'||a==='delete-user'){accountPanel(a,button.dataset.uid);return}if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='restore86'){await restoreBase86()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
+document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='password90'||a==='manage'||a==='forgot'||a==='delete-user'){accountPanel(a,button.dataset.uid);return}if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='restore86'){await restoreBase86()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
 window.addEventListener('online',cloudCheck);window.addEventListener('offline',()=>cloudStatus(ct('Offline · local changes saved.','Офлайн · зміни збережено локально.')));
 window.addEventListener('storage',e=>{if(e.key===CLOUD_PROFILE_POINTER)location.reload();else if(activeCloudProfile&&e.key===key&&e.newValue&&JSON.parse(e.newValue).resetEpoch!==state.resetEpoch){cloud.paused=true;location.reload()}else if(activeCloudProfile&&[key,PREF_KEY,cloudMetaKey].includes(e.key)){cloud.paused=true;cloudStatus(ct('Another tab changed data. Reload before syncing.','Інша вкладка змінила дані. Онови сторінку перед синхронізацією.'))}});
 if(cloudEnabled){setInterval(()=>{if(document.visibilityState==='visible'&&!cloud.busy)cloudCheck()},45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudCheck()})}
@@ -364,7 +364,7 @@ function bindCloudPullRefresh(){
  pill.innerHTML='<span class="ht-pull-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.4 8a6.5 6.5 0 0 1 10.7-2L20 12M4 12l2.9 6A6.5 6.5 0 0 0 17.6 16"/></svg></span><span class="ht-pull-label"></span>';
  document.body.append(pill);const label=pill.querySelector('.ht-pull-label');
  let gesture=null,running=false,released=false,hideTimer,settleTimer,showTimer;
- const syncEnabled=!!(cloudEnabled&&activeCloudProfile);
+ const syncEnabled=()=>!!(cloudEnabled&&activeCloudProfile);
  const threshold=96;
  const edgeMotion86=()=>prefs.motion!=='reduced'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  const blocked=()=>!!document.querySelector('dialog[open], #onboarding:not([hidden]), #launchSplash:not([hidden])');
@@ -390,8 +390,7 @@ function bindCloudPullRefresh(){
   if(pill.hidden)return;
   pill.classList.remove('edge-held');
   pill.style.opacity='0';if(edgeMotion86())pill.style.transform='translate(-50%,-50%) translateY(8px)';
-  delete pill.dataset.phase;
-  hideTimer=setTimeout(()=>{pill.hidden=true},310);
+  hideTimer=setTimeout(()=>{pill.hidden=true;delete pill.dataset.phase},410);
  }
  function cancel(){
   const active=gesture?.edge;
@@ -400,8 +399,8 @@ function bindCloudPullRefresh(){
  }
  async function refresh(){
   if(running)return;running=true;released=false;const start=performance.now();
-  // Only the finger owns the offset. Never hold the scroll container during I/O.
-  move(0);show(ct('Syncing…','Синхронізація…'),'syncing',68);
+  // Hold a stable pocket until the result or an intentional scroll.
+  move(68);show(ct('Syncing…','Синхронізація…'),'syncing',68);
   let phase='error',text;
   try{
    if(!navigator.onLine)text=ct('Offline · data saved locally','Офлайн · дані збережено локально');
@@ -421,25 +420,23 @@ function bindCloudPullRefresh(){
     running=false;
     if(document.hidden||blocked()){hide();return}
     show(text,phase,68);
-    showTimer=setTimeout(hide,phase==='done'?850:1900)
+    showTimer=setTimeout(hide,phase==='done'?580:1100)
    };
    setTimeout(finish,Math.max(0,420-(performance.now()-start)));
   }
  }
  function releaseSync(){
-  if(running&&!released){
+  if((running||pill.dataset.phase==='done'||pill.dataset.phase==='error')&&!released){
    released=true;
-   clearTimeout(settleTimer);
-   main.classList.remove('edge-return');
-   main.style.transform='';
+   move(0);
 
   }
  }
  main.addEventListener('scroll',()=>{if(main.scrollTop>1)releaseSync()},{passive:true})
  main.addEventListener('touchstart',e=>{
-  cancel();releaseSync();
+  cancel();
   if(running||e.touches.length!==1||blocked()||e.target.closest('input,textarea,select,[contenteditable],.sort-handle,[data-drag],.svg-choice-scroll'))return;
-  if(pill.dataset.phase)hide();
+  if(!pill.hidden)hide();
   const top=main.scrollTop<=1,bottom=main.scrollTop+main.clientHeight>=main.scrollHeight-1;
   if(!top&&!bottom)return;
   const p=e.touches[0],r=main.getBoundingClientRect();
@@ -458,7 +455,7 @@ function bindCloudPullRefresh(){
    g.edge=dy>0?1:-1
   }
   const distance=Math.max(0,dy*g.edge);
-  const sync=g.edge===1&&syncEnabled;
+  const sync=g.edge===1&&syncEnabled();
   if(!edgeMotion86()&&!sync){cancel();return}
   e.preventDefault();
   const travel=(sync?122:74)*(1-Math.exp(-distance/(sync?123:126)));
@@ -476,7 +473,7 @@ function bindCloudPullRefresh(){
   gesture=null;refresh()
  },{passive:true});
  main.addEventListener('touchcancel',cancel,{passive:true});
- window.addEventListener('resize',cancel);
+ window.addEventListener('resize',()=>{cancel();releaseSync()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();releaseSync();if(!running)hide()}})
 }
 // Delta v2: [path,value] sets a property; [path] removes an object key.
@@ -682,7 +679,7 @@ async function accountPanel(mode,uid){
   if(!forgot&&(!account||(activeCloudProfile&&activeCloudProfile!==account)))return;
   const box=document.createElement('dialog');
   box.id='accountPanel';box.setAttribute('aria-labelledby','apTitle');
-  const title=forgot?t('Reset password','Відновити пароль'):deleting?t('Delete user','Видалити користувача'):t('Manage account','Керування акаунтом');
+  const title=mode==='password90'?t('Change password','Змінити пароль'):forgot?t('Reset password','Відновити пароль'):deleting?t('Delete user','Видалити користувача'):t('Manage account','Керування акаунтом');
   box.innerHTML=`<header><h2 id="apTitle">${title}</h2><button aria-label="${t('Close','Закрити')}" data-act="close">×</button></header>
     <p role="status" aria-live="polite"></p><section></section>`;
   const area=box.querySelector('section'),status=box.querySelector('p');
@@ -721,6 +718,7 @@ async function accountPanel(mode,uid){
     const sessions=info.sessions.map(s=>`<article><b>${s.current?t('This session','Поточна сесія'):t('Other session','Інша сесія')}</b>
       <small>${t('Started','Початок')} · ${stamp(s.start)}</small><small>${t('Expires','Завершення')} · ${stamp(s.end)}</small>
       ${s.current?'':btn('end-'+s.key,t('Sign out','Завершити'))}</article>`).join('');
+    if(mode==='password90'){area.innerHTML='<p>'+t('Changing your password ends other sessions and removes your passkey and backup code.','Зміна пароля завершить інші сеанси й видалить ключ доступу та резервний код.')+'</p>'+form('password',password()+next(),t('Change password','Змінити пароль'));return}
     area.innerHTML=`<div class="editor84">${profile84()}</div>`+
       form('profile',field(t('Display name','Ім’я'),'name','text','maxlength="60" value="'+esc(info.user.display_name)+'"'),t('Save name','Зберегти ім’я'))+
       group(t('Backup code','Резервний код')+(info.backup?' ✓':''),`<p>${t('A new code replaces the old one. Save it outside the app.','Новий код замінить попередній. Збережи його поза застосунком.')}</p>`+
@@ -795,7 +793,7 @@ async function accountPanel(mode,uid){
       note(act==='password'?t('Password changed. Generate a fresh backup code.','Пароль змінено. Створи новий резервний код.'):t('Saved.','Збережено.'));
     });
   };
-  document.body.append(box);box.showModal();
+  document.body.append(box);if(mode==="password90")showSecurityPage(box,()=>busy);else box.showModal();
   if(forgot||deleting)draw();else await perform(async()=>{await refresh();note('')});
 }
 

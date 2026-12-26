@@ -626,7 +626,7 @@ html body :is(#ht83-settings,#ht83-account) header{padding-top:calc(16px + env(s
 .wallPreview84{width:100%;height:145px;object-fit:cover;border-radius:14px}
 body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--dim84),transparent),color-mix(in srgb,var(--bg) var(--dim84),transparent)),var(--photo84)!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important}
 :root[data-card84=line] .habit{border-inline-start:4px solid var(--habit-color,var(--accent))!important}
-:root[data-card84=wash] .habit{background:color-mix(in srgb,var(--habit-color,var(--accent)) 13%,var(--card))!important}
+:root[data-card84=wash] :is(.habit,.break-card){background:color-mix(in srgb,var(--habit-color,var(--accent)) 13%,var(--card))!important}
 :root[data-card84=square] .habit{border-radius:8px!important}
 .personal84 .sample84{background:var(--bg);border-radius:18px;margin:0}
 .sample84>span{font-size:25px}
@@ -965,7 +965,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  background:var(--lg-chip);box-shadow:inset 0 1px 0 var(--lg-edge)
 }
 :root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--accent))!important}
-:root[data-liquid86][data-card84=wash] .habit.habit{
+:root[data-liquid86][data-card84=wash] :is(.habit.habit,.card.break-card){
  background:var(--lg-ray),linear-gradient(color-mix(in srgb,var(--habit-color,var(--accent)) 14%,transparent) 0 100%),rgb(var(--lg-base) / var(--lg-fill))!important
 }
 :root[data-liquid86] :is(.nav,.card,dialog) .hint{color:color-mix(in srgb,var(--ink) 80%,transparent)}
@@ -1331,7 +1331,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .detail89 .art87{max-height:235px}
 
 /* Compact pull status. Keep localized announcements for screen readers. */
-main.edge-return{transition:transform 320ms cubic-bezier(.2,.78,.25,1)}
+main.edge-return{transition:transform 460ms cubic-bezier(.22,.8,.28,1)}
 body .ht-pull-refresh{
  --signal:#a2a5ab;box-sizing:border-box;width:40px;height:40px;padding:0;gap:0;
  border-radius:50%;background:#202124ed!important;color:var(--signal)!important;
@@ -1364,3 +1364,50 @@ body .ht-pull-refresh[data-phase] .ht-pull-icon{color:inherit;filter:drop-shadow
  :root[data-motion=full] .feedback90{animation:tap90 210ms ease-out}
 }
 @keyframes tap90{from{transform:scale(.85)}65%{transform:scale(1.04)}to{transform:scale(1)}}
+
+html body :is(#ht83-settings,#ht83-account,#accountPanel) header{
+ background:transparent!important;position:static;justify-content:flex-start;gap:8px;display:flex;align-items:center
+}
+html body :is(#ht83-settings,#ht83-account) header button{order:-1;background:transparent;display:grid;place-items:center;width:44px;height:44px;border:none}
+html body :is(#ht83-settings,#ht83-account) header button svg{width:24px;height:24px}
+html[data-liquid86] body :is(#ht83-settings,#ht83-account,#accountPanel) :is(.sLead,.sList,details,.ht83-device){
+ background:color-mix(in srgb,var(--card) 48%,transparent);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 1px var(--glass-highlight)
+}
+html body :is(#ht83-settings,#ht83-account) .sTile{background:transparent}
+@media(max-width:540px){
+ html body dialog:is(#ht83-settings,#ht83-account){height:100%;padding-top:env(safe-area-inset-top,0px)}
+ html body dialog:is(#ht83-settings,#ht83-account) header{padding-top:10px}
+}
+
+/* Security pages share the settings scrollport, wallpaper and tab bar. */
+main:has(>dialog.securityPage[open]) > :is(#view,#notice,.header){display:none!important}
+html body main > dialog.securityPage[open]:is(#ht83-settings,#ht83-account,#accountPanel){
+ display:block!important;position:static!important;inset:auto!important;
+ width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;
+ overflow:visible!important;margin:0!important;padding:6px 0 0!important;
+ border:0!important;border-radius:0!important;background:transparent!important;color:var(--ink);
+ box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back{
+ width:auto;display:flex;background:transparent!important;box-shadow:none!important;border:0;
+ padding:10px 0;font-size:16px;color:var(--accent-readable,var(--accent));font-weight:600
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back svg{width:19px;height:19px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel) h1{font-size:32px;margin:6px 0 20px;line-height:1.12;letter-spacing:-1.25px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:var(--card);border:1px solid var(--line);border-radius:20px}
+html[data-liquid86] body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:color-mix(in srgb,var(--card) 48%,transparent);border-color:var(--glass-edge);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+
+/* Keep the compact index searchable by the former descriptions. */
+.hub89.menu85 .settings-row[data-settings-section]{min-height:66px;gap:14px;padding:12px 0}
+.hub89.menu85 .settings-row[data-settings-section] .settings-text small{display:none}
+.hub89.menu85 .settings-text b{font-size:16.5px;font-weight:620}
+.hub89.menu85 .settings-icon,.settings-row[data-settings-section=history] .settings-icon{
+ width:40px;height:40px;flex:0 0 40px;border-radius:13px;
+ background:linear-gradient(145deg,#ffffff38,transparent 58%,#0002),var(--section-color);
+ box-shadow:inset 0 1px 1px #fff5,0 3px 8px color-mix(in srgb,var(--section-color) 18%,transparent)
+}
+.hub89.menu85 .settings-icon svg,.settings-row[data-settings-section=history] .settings-icon svg{width:24px;height:24px;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){
+ body .ht-pull-refresh:not(.edge-held){transition:opacity .32s ease,transform .46s cubic-bezier(.22,.8,.28,1),color .17s ease,box-shadow .17s ease}
+ main:is(.edge-held,.edge-return){will-change:transform}
+}
