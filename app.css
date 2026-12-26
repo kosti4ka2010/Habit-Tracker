@@ -1411,3 +1411,14 @@ html[data-liquid86] body main dialog.securityPage:is(#ht83-settings,#ht83-accoun
  body .ht-pull-refresh:not(.edge-held){transition:opacity .32s ease,transform .46s cubic-bezier(.22,.8,.28,1),color .17s ease,box-shadow .17s ease}
  main:is(.edge-held,.edge-return){will-change:transform}
 }
+
+.today-habits h2.heading95{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.today-habits .heading95 .filter95{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 12px;font-size:13px;font-weight:600;letter-spacing:normal;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:color-mix(in srgb,var(--card) 66%,transparent);color:var(--ink);border-radius:24px}
+.today-habits .heading95 .filter95[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 19%,var(--card))}
+@media(prefers-reduced-motion:no-preference){
+ .today-habits :is(.filter95,.break-buttons button,[data-count],[data-toggle]),.day-block>summary{transition:scale 150ms ease-out,opacity 150ms ease-out}
+ .today-habits :is(.filter95,.break-buttons button,[data-count],[data-toggle]):enabled:active{scale:.94}
+ .day-block>summary:active{opacity:.72}
+ .daily-progress-card .ring.progress95 span,.break-card .break-success[aria-pressed=true].feedback95{animation:pulse95 340ms ease-out}
+}
+@keyframes pulse95{0%,100%{scale:1}45%{scale:1.065}}

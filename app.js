@@ -12,7 +12,7 @@ const scheduleUI=(()=>{
    const visible=all.filter(h=>k!==today()||!prefs.hideCompleted||!done(h.id,k));
    if(!visible.length)return '';
    const n=all.filter(h=>done(h.id,k)).length;
-   return `<details class="day-block" data-part90="${i}" ${prefs.dayFold&&n===all.length?'':'open'}><summary><strong>${names()[i]}</strong><small>${i?prefs.dayTimes[i-1]:''}</small><span>${n}/${all.length}</span><span class="release-chevron">${icon('chevron')}</span></summary>${visible.map(h=>{
+   return `<details class="day-block" data-part90="${i}" data-complete95="${n===all.length}" ${prefs.dayFold&&n===all.length?'':'open'}><summary><strong>${names()[i]}</strong><small>${i?prefs.dayTimes[i-1]:''}</small><span>${n}/${all.length}</span><span class="release-chevron">${icon('chevron')}</span></summary>${visible.map(h=>{
     const card=habitToday(h,k);
     return time(h)?card.replace('<div class="name">','<div class="name"><small class="day-stamp">'+time(h)+'</small>'):card
    }).join('')}</details>`;
@@ -446,16 +446,32 @@ function enhance(){
  if(tab==='today'){
   for(const el of document.querySelectorAll('.today-habits details[data-part90]')){
    const id=dateKey(selected)+':'+el.dataset.part90
-   if(folds.has(id))el.open=folds.get(id)
+   const complete=el.dataset.complete95==='true'
+   const finishing=complete&&prefs.dayFold&&progressId86&&
+    [...el.querySelectorAll('[data-habit-card]')].some(c=>c.dataset.habitCard===progressId86)
+   if(finishing)folds.delete(id)
+   const manual=folds.get(id)
+   if(manual&&manual.complete===complete)el.open=manual.open
+   else folds.delete(id)
+   let folding
+   if(finishing&&!el.open&&motionAllowed()&&el.animate){
+    el.open=true
+    const summary=el.querySelector('summary')
+    const height=el.offsetHeight
+    folding=el.animate([{height:height+'px',overflow:'hidden'},{height:summary.offsetHeight+'px',overflow:'hidden'}],
+      {delay:240,duration:270,easing:'cubic-bezier(.3,0,.2,1)'})
+    folding.onfinish=()=>{if(el.isConnected)el.open=false}
+   }
    el.querySelector('summary').addEventListener('click',()=>{
-    folds.set(id,!el.open)
+    folding?.cancel()
+    folds.set(id,{open:!el.open,complete})
     if(folds.size>160)folds.delete(folds.keys().next().value)
    })
   }
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 4</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 5</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
