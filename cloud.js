@@ -105,7 +105,25 @@ async function cloudAuth(e){e.preventDefault();if(cloud.busy||!cloudEnabled)retu
 // A sync tick must not replace unsaved owner forms. Session changes still render normally.
 function ownerEditing(){return tab==='settings'&&settingsSection==='owner'&&cloudIsOwner()}
 function syncRender(){if(!ownerEditing())cloudRerender()}
-function cloudSaveSnapshot(s){if(!validCloudSnapshot(s)||readFailed)return false;const current=snapshotNow();if(htEqual(current,s))return true;if(!saveRecoveryBeforeImport())return false;if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))return false;clearTransient();apply();if(!ownerEditing())render();return true}
+async function cloudSaveSnapshot(s){
+ if(!validCloudSnapshot(s)||readFailed)return false;
+ const current=snapshotNow();
+ if(htEqual(current,s))return true;
+ const raw=localStorage.getItem(key),pr=localStorage.getItem(PREF_KEY);
+ const unchanged=()=>current86()&&htEqual(current,snapshotNow())&&
+   localStorage.getItem(key)===raw&&localStorage.getItem(PREF_KEY)===pr;
+ const previous=localStorage.getItem(RECOVERY_KEY);
+ const copy=JSON.stringify({at:new Date().toISOString(),raw,preferences:pr});
+ const stored=await storeRecovery90(copy,previous,unchanged);
+ if(!unchanged())throw Error('revision_conflict');
+ if(!stored){
+  if(localStorage.getItem(RECOVERY_KEY)!==previous)throw Error('revision_conflict');
+  try{localStorage.setItem(RECOVERY_KEY,copy)}catch{return false}
+  retireRecovery90(previous);
+ }
+ if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences),true))return false;
+ clearTransient();apply();if(!ownerEditing())render();return true
+}
 // A missing baseline must never cause an automatic push of stale device data.
 async function restoreBase86(){
  if(!cloud.missing86||cloud.busy||!current86())return;
@@ -116,7 +134,7 @@ async function restoreBase86(){
   const packed=await encodeBase86(activeCloudProfile,r.revision,r.snapshot);
   if(!current86()||!htEqual(local,snapshotNow()))return;
   if(!confirm(ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
-  if(!cloudSaveSnapshot(r.snapshot))throw Error('storage86');
+  if(!await cloudSaveSnapshot(r.snapshot))throw Error('storage86');
   if(!writeBase86(packed))return;
   cloud.missing86=false;cloud.conflict=null;cloud.storageIssue=false;
   cloudStatus(ct('Cloud copy restored.','Хмарну копію відновлено.'));syncRender()
@@ -128,6 +146,7 @@ async function cloudSync(force=null){
  if(document.visibilityState==='hidden'&&!force)return;
  cloud.busy=true;cloudStatus(ct('Syncing…','Синхронізація…'));
  try{
+  await recoveryReady90;
   const meta=await cloudMeta();
   if(!current86())return;
   cloud.storageIssue=false;
@@ -180,16 +199,16 @@ async function cloudSync(force=null){
   if(!htEqual(snapshotNow(),local)){
    const concurrent=htMerge(local,snapshotNow(),next);
    if(concurrent.conflicts.length){cloud.conflict={revision,remote:next,paths:concurrent.conflicts};cloudStatus(ct('New edits conflict; no local changes overwritten.','Нові зміни конфліктують; локальні дані не перезаписано.'));syncRender();return}
-   if(!cloudSaveSnapshot(concurrent.snapshot))throw Error('storage86');if(packed&&!writeBase86(packed))return;
+   if(!await cloudSaveSnapshot(concurrent.snapshot))throw Error('storage86');if(packed&&!writeBase86(packed))return;
    cloud.conflict=null;cloudStatus(ct('New edits pending.','Нові зміни очікують.'));cloudSchedule();return;
   }
   if(cloud.paused)throw Error('Local data changed in another tab');
-  if(!cloudSaveSnapshot(next))throw Error('storage86')
+  if(!await cloudSaveSnapshot(next))throw Error('storage86')
   if(packed&&!writeBase86(packed))return;
   cloud.conflict=null;syncStamp97(revision);syncRender();return true;
  }catch(e){if(e.message==='storage86'||e.message==='reset_local')cloud.storageIssue=true;if(cloud.paused)return;if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;syncRender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
 }
-function cloudSchedule(){if(!cloudEnabled||!activeCloudProfile||cloud.paused)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>cloudSync(),1800)}
+function cloudSchedule(){if(!cloudEnabled||!activeCloudProfile||cloud.paused)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{if(cloud.busy)cloudSchedule();else cloudSync()},1800)}
 let cloudCheckInFlight=null,authGeneration=0;
 function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const generation=authGeneration;
  const r=await cloudCall('auth');
@@ -914,7 +933,8 @@ function applyReset81(s,revision,packed){
  clearTimeout(cloud.timer);
  try{
   if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))throw Error('reset_local');
-  localStorage.removeItem(RECOVERY_KEY);
+  const oldCopy=localStorage.getItem(RECOVERY_KEY);
+  localStorage.removeItem(RECOVERY_KEY);retireRecovery90(oldCopy);
   if(!writeBase86(packed||JSON.stringify({userId:activeCloudProfile,revision,base:s})))throw Error('reset_local');
   cloud.conflict=null;clearTransient();apply();render();
   cloud.paused=prior;
