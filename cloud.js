@@ -39,6 +39,7 @@ function current86(){
  return !cloud.paused&&!readFailed&&cloud.user?.id===activeCloudProfile&&localStorage.getItem(CLOUD_PROFILE_POINTER)===activeCloudProfile
 }
 function syncStamp97(revision){
+ cancel92();
  queueMicrotask(()=>everyday91.paint())
  const now=Date.now()
  try{localStorage.setItem(profileStorageKey('ht-last-sync97'),String(now))}catch{}
@@ -188,8 +189,16 @@ async function cloudSync(force=null){
   }
   if(cloud.conflict&&!force)return;
   let next=local;
-  if(force){if(!cloud.conflict||remote.revision!==cloud.conflict.revision){cloud.conflict=null;throw Error('revision_conflict')}next=force==='remote'?remoteData:local}
-  else if(remote.revision!==meta.revision){const merged=htMerge(meta.base,local,remoteData);if(merged.conflicts.length){cloud.conflict={revision:remote.revision,remote:remoteData,paths:merged.conflicts};cloudStatus(ct('Conflict: both devices edited the same item. Nothing overwritten.','Конфлікт: обидва пристрої змінили один запис. Нічого не перезаписано.'));syncRender();return}next=merged.snapshot}
+  if(force?.picks){
+   const c=cloud.conflict
+   if(!c||force.conflict!==c||c.revision!==remote.revision||!htEqual(c.remote,remoteData)||!htEqual(c.local,local)||!htEqual(c.base,meta.base)){
+    cloud.conflict=null;syncRender();throw Error('revision_conflict')
+   }
+   const resolved=htMerge(meta.base,local,remoteData,force.picks)
+   if(resolved.conflicts.length)throw Error('revision_conflict')
+   next=resolved.snapshot
+  }else if(force){if(!cloud.conflict||remote.revision!==cloud.conflict.revision){cloud.conflict=null;throw Error('revision_conflict')}next=force==='remote'?remoteData:local}
+  else if(remote.revision!==meta.revision){const merged=htMerge(meta.base,local,remoteData);if(merged.conflicts.length){cloud.conflict={revision:remote.revision,remote:remoteData,local,base:meta.base,paths:merged.conflicts};cloudStatus(ct('Conflict: both devices edited the same item. Nothing overwritten.','Конфлікт: обидва пристрої змінили один запис. Нічого не перезаписано.'));syncRender();return}next=merged.snapshot}
   if(!validCloudSnapshot(next))throw Error('invalid_snapshot');
   // Do not overwrite edits made while the network request was in flight.
   if(cloud.paused||!htEqual(snapshotNow(),local))throw Error('revision_conflict');
@@ -207,18 +216,23 @@ async function cloudSync(force=null){
   if(!await cloudSaveSnapshot(next))throw Error('storage86')
   if(packed&&!writeBase86(packed))return;
   cloud.conflict=null;syncStamp97(revision);syncRender();return true;
- }catch(e){if(e.message==='storage86'||e.message==='reset_local')cloud.storageIssue=true;if(cloud.paused)return;if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;syncRender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
+ }catch(e){retry92(e);if(e.message==='storage86'||e.message==='reset_local')cloud.storageIssue=true;if(cloud.paused)return;if(e.status===401||e.message==='account_mismatch'){cloud.user=null;cloud.checked=true;syncRender()}cloudStatus(cloudError(e))}finally{cloud.busy=false}
 }
 function cloudSchedule(){if(!cloudEnabled||!activeCloudProfile||cloud.paused)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{if(cloud.busy)cloudSchedule();else cloudSync()},1800)}
 let cloudCheckInFlight=null,authGeneration=0;
-function cloudCheck(){if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const generation=authGeneration;
+function cloudCheck(){
+ if(!navigator.onLine&&activeCloudProfile){
+  cloudStatus(ct('Offline · will retry when connected.','Офлайн · повторимо після підключення.'))
+  return Promise.resolve(false)
+ }
+ if(!cloudEnabled)return Promise.resolve(false);if(cloudCheckInFlight)return cloudCheckInFlight;if(cloud.busy)return Promise.resolve(false);cloudCheckInFlight=(async()=>{const prior=cloud.user?.id||null,priorRole=cloud.user?.role;const checked=cloud.checked;let result=false;try{const generation=authGeneration;
  const r=await cloudCall('auth');
  if(generation!==authGeneration||prior!==(cloud.user?.id||null)||cloud.busy)return false;
  const before=cloud.user;
  const modeChanged=cloud.mode!==r.mode;
  cloud.mode=r.mode;cloud.sitekey=r.sitekey;cloud.user=r.user;showNotices(r);
  if(modeChanged&&!r.user&&tab==='settings'&&settingsSection==='account'){if(!r.mode)cloud.formMode='login';cloudRerender()}
- if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else if(!document.querySelector('#ht-cloud-form [name=display_name]'))cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
+ if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else if(!document.querySelector('#ht-cloud-form [name=display_name]'))cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){retry92(e);cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
 
 async function cloudLeave(){if(cloud.busy)return;if(!confirm(ct('Return to your separate local profile? The account copy stays on this device.','Повернутися до окремого локального профілю? Копія акаунта залишиться на пристрої.')))return;cloud.busy=true;try{if(navigator.onLine&&cloud.user)await cloudCall('auth',{action:'logout'});else if(cloud.user||activeCloudProfile){if(!confirm(ct('Offline: server session cannot be revoked now. Switch locally only?','Офлайн: серверну сесію зараз неможливо відкликати. Перемкнутися лише локально?')))return}cloudSwitch(null)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
 function cloudExport(s,which){if(!s)return;downloadJSON(backupEnvelope(s.data,s.preferences),'habit-tracker-'+which+'-'+today()+'.json')}
@@ -400,7 +414,7 @@ function cloudAccountView(){
  const status=`<p id="ht-cloud-status" class="hint" role="status">${esc(cloud.status||lastSync97()||ct('Checking…','Перевірка…'))}</p>`;
  if(!cloudEnabled)return `<div class="card pref-group"><b>${ct('Local mode','Локальний режим')}</b><p class="hint">${ct('Your local habits work normally here. Cloud accounts are available on the official Cloudflare site. To move your data, export a backup here and import it on the new site.','Локальні звички працюють як завжди. Хмарні акаунти доступні на офіційному сайті Cloudflare. Для перенесення даних експортуй тут резервну копію та імпортуй її на новому сайті.')} </p><a class="settings-link" href="https://habit-tracker-cloud.pages.dev/" target="_blank" rel="noopener noreferrer">${ct('Open official site','Відкрити офіційний сайт')}</a><p class="hint">${ct('Back up before moving. Different sites have separate local storage.','Перед перенесенням зроби резервну копію. Різні сайти мають окремі локальні сховища.')}</p></div>`;
  const localInfo=`<p class="hint">${ct('Local mode needs no account. Account data is stored separately from your local profile. Synced habits, history and preferences are stored on Cloudflare; account metadata is visible to the owner. Save a one-time backup code for account recovery. Keep a JSON backup and do not sync sensitive personal data.','Локальний режим не потребує акаунта. Дані акаунта зберігаються окремо від локального профілю. Синхронізовані звички, історія й налаштування зберігаються в Cloudflare; метадані акаунта доступні власнику. Збережи одноразовий резервний код для відновлення доступу. Зберігай JSON-копію та не синхронізуй чутливі особисті дані.')}</p>${location.hostname!=='habit-tracker-cloud.pages.dev'?`<p class="hint">${ct('Preview: test accounts and data are separate from the public site.','Preview: тестові акаунти й дані відокремлені від публічного сайту.')}</p>`:''}`;
- if(activeCloudProfile&&cloud.user?.id===activeCloudProfile){const c=cloud.conflict;return `<div class="card pref-group acct84">${identity84(cloud.user)}${status}${cloud.user.must_change?'<p class="danger">'+cloudError(new Error('change_required'))+'</p>':cloud.user.backup===false?'<p class="hint">'+ct('Save a backup code in Manage account before you lose access.','Створи й збережи резервний код у розділі «Керування акаунтом».')+'</p>':''}<button class="settings-action" data-cloud="manage">${ct("Manage account","Керування акаунтом")}</button>${cloud.missing86?'<button class="settings-action" data-cloud="restore86">'+ct('Restore from cloud','Відновити з хмари')+'</button>':''}<button class="primary settings-action" data-cloud="sync">${ct('Sync now','Синхронізувати зараз')}</button><button class="settings-action" data-cloud="leave">${ct('Sign out / local profile','Вийти / локальний профіль')}</button><details><summary>${ct('Storage and privacy','Зберігання даних і приватність')}</summary>${localInfo}</details></div>${c?`<div class="card pref-group"><b>${ct('Sync conflict','Конфлікт синхронізації')}</b><p class="hint">${ct('Export both copies before resolving. Choose which copy to keep; the other will not be merged automatically.','Експортуй обидві копії. Обери, яку зберегти; інша не об’єднається автоматично.')}</p><p class="hint">${esc(c.paths.length)} ${ct('conflicting items','конфліктних записів')}</p><button data-cloud="export-local" class="settings-action">${ct('Export device copy','Експорт копії пристрою')}</button><button data-cloud="export-remote" class="settings-action">${ct('Export cloud copy','Експорт хмарної копії')}</button><button data-cloud="keep-local" class="settings-action">${ct('Keep device copy','Зберегти копію пристрою')}</button><button data-cloud="keep-remote" class="settings-action">${ct('Keep cloud copy','Зберегти хмарну копію')}</button></div>`:''}`}
+ if(activeCloudProfile&&cloud.user?.id===activeCloudProfile){const c=cloud.conflict;return `<div class="card pref-group acct84">${identity84(cloud.user)}${status}${cloud.user.must_change?'<p class="danger">'+cloudError(new Error('change_required'))+'</p>':cloud.user.backup===false?'<p class="hint">'+ct('Save a backup code in Manage account before you lose access.','Створи й збережи резервний код у розділі «Керування акаунтом».')+'</p>':''}<button class="settings-action" data-vault92>${ct('Storage & sync','Сховище й синхронізація')}</button><button class="settings-action" data-cloud="manage">${ct("Manage account","Керування акаунтом")}</button>${cloud.missing86?'<button class="settings-action" data-cloud="restore86">'+ct('Restore from cloud','Відновити з хмари')+'</button>':''}<button class="primary settings-action" data-cloud="sync">${ct('Sync now','Синхронізувати зараз')}</button><button class="settings-action" data-cloud="leave">${ct('Sign out / local profile','Вийти / локальний профіль')}</button><details><summary>${ct('Storage and privacy','Зберігання даних і приватність')}</summary>${localInfo}</details></div>${c?`<div class="card pref-group"><b>${ct('Sync conflict','Конфлікт синхронізації')}</b><p class="hint">${ct('Export both copies before resolving. Choose which copy to keep; the other will not be merged automatically.','Експортуй обидві копії. Обери, яку зберегти; інша не об’єднається автоматично.')}</p><p class="hint">${esc(c.paths.length)} ${ct('conflicting items','конфліктних записів')}</p>${choices92(c)}<button data-cloud="export-local" class="settings-action">${ct('Export device copy','Експорт копії пристрою')}</button><button data-cloud="export-remote" class="settings-action">${ct('Export cloud copy','Експорт хмарної копії')}</button><button data-cloud="keep-local" class="settings-action">${ct('Keep device copy','Зберегти копію пристрою')}</button><button data-cloud="keep-remote" class="settings-action">${ct('Keep cloud copy','Зберегти хмарну копію')}</button></div>`:''}`}
  if(!activeCloudProfile&&cloud.user)return `<div class="card pref-group"><b>${ct('Local profile','Локальний профіль')}</b>${status}${cloud.user.must_change?'<p class="danger">'+cloudError(new Error('change_required'))+'</p>':cloud.user.backup===false?'<p class="hint">'+ct('Save a backup code in Manage account before you lose access.','Створи й збережи резервний код у розділі «Керування акаунтом».')+'</p>':''}<button class="settings-action" data-cloud="manage">${ct('Manage account','Керування акаунтом')}</button><button data-cloud="open" class="primary settings-action">${ct('Open account','Відкрити акаунт')} @${esc(cloud.user.username)}</button><button class="settings-action" data-cloud="leave">${ct('Sign out','Вийти')}</button>${localInfo}</div>`;
  const reg=cloud.formMode==='register'&&!activeCloudProfile&&!!cloud.mode;
  if(reg&&cloud.mode===2)queueMicrotask(mountSignup);
@@ -415,7 +429,7 @@ function cloudAccountView(){
 }
 document.addEventListener('submit',e=>{if(e.target.id==='ht-cloud-form')cloudAuth(e)});
 document.addEventListener('click',async e=>{const button=e.target.closest('[data-cloud]');if(!button)return;const a=button.dataset.cloud;if(a==='password90'||a==='manage'||a==='forgot'||a==='delete-user'){accountPanel(a,button.dataset.uid);return}if(a==='switch-form'){if(cloud.busy)return;cloud.formMode=cloud.formMode==='login'?'register':'login';cloudRerender()}else if(a==='restore86'){await restoreBase86()}else if(a==='sync'){await cloudCheck()}else if(a==='leave'){await cloudLeave()}else if(a==='invitations'){openInvites()}else if(a==='owner-refresh'){await cloudOwnerLoad(ownerPanel.offset)}else if(a==='owner-prev'){await cloudOwnerLoad(Math.max(0,ownerPanel.offset-50))}else if(a==='owner-next'){await cloudOwnerLoad(ownerPanel.offset+50)}else if(a==='owner-revoke'){await cloudOwnerRevoke(button.dataset.username)}else if(a==='open'){if(cloud.busy)return;cloud.busy=true;try{await cloudOpenAccount(cloud.user)}catch(err){cloudStatus(cloudError(err))}finally{cloud.busy=false}}else if(a==='export-local')cloudExport(snapshotNow(),'device');else if(a==='export-remote')cloudExport(cloud.conflict?.remote,'cloud');else if(a==='keep-local'||a==='keep-remote'){if(!cloud.conflict||cloud.busy)return;cloudExport(snapshotNow(),'device-before-resolution');cloudExport(cloud.conflict.remote,'cloud-before-resolution');if(confirm(ct('Keep the selected copy? Both copies were offered for download; confirm they are saved.','Зберегти вибрану копію? Обидві копії запропоновано завантажити; підтвердь, що вони збережені.')))await cloudSync(a==='keep-local'?'local':'remote')}});
-window.addEventListener('online',cloudCheck);window.addEventListener('offline',()=>cloudStatus(ct('Offline · local changes saved.','Офлайн · зміни збережено локально.')));
+window.addEventListener('online',()=>{cancel92();cloudCheck()});window.addEventListener('offline',()=>cloudStatus(ct('Offline · will retry when connected.','Офлайн · повторимо після підключення.')));
 window.addEventListener('storage',e=>{if(e.key===CLOUD_PROFILE_POINTER)location.reload();else if(activeCloudProfile&&e.key===key&&e.newValue&&JSON.parse(e.newValue).resetEpoch!==state.resetEpoch){cloud.paused=true;location.reload()}else if(activeCloudProfile&&[key,PREF_KEY,cloudMetaKey].includes(e.key)){cloud.paused=true;cloudStatus(ct('Another tab changed data. Reload before syncing.','Інша вкладка змінила дані. Онови сторінку перед синхронізацією.'))}});
 if(cloudEnabled){setInterval(()=>{if(document.visibilityState==='visible'&&!cloud.busy)cloudCheck()},45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudCheck()})}
 
@@ -935,7 +949,7 @@ function applyReset81(s,revision,packed){
  try{
   if(!writeData(htClone(s.data),cloudLocalPrefs(s.preferences)))throw Error('reset_local');
   const oldCopy=localStorage.getItem(RECOVERY_KEY);
-  localStorage.removeItem(RECOVERY_KEY);retireRecovery90(oldCopy);
+  localStorage.removeItem(RECOVERY_KEY);retireRecovery90(oldCopy);vault92.clear();
   if(!writeBase86(packed||JSON.stringify({userId:activeCloudProfile,revision,base:s})))throw Error('reset_local');
   cloud.conflict=null;clearTransient();apply();render();
   cloud.paused=prior;
@@ -1015,3 +1029,38 @@ document.addEventListener('input',e=>{
    form.querySelector('#ht-strength').textContent=n<8?ct('Minimum 8 characters','Щонайменше 8 символів'):n<15?ct('A longer password is better','Спробуй довший пароль'):ct('Good length. Use a unique password.','Гарна довжина. Використовуй унікальний пароль.');
  }
 });
+
+// Retry only transient failures. Each attempt fetches the current revision first.
+let timer92,attempt92=0
+function cancel92(){clearTimeout(timer92);attempt92=0}
+function retry92(e){
+ if(!activeCloudProfile||cloud.conflict||cloud.paused||readFailed||!navigator.onLine||attempt92>=3)return
+ if(!(e instanceof TypeError||e.status>=500||['network86','revision_conflict'].includes(e.message)))return
+ clearTimeout(timer92)
+ timer92=setTimeout(()=>{
+  if(!document.hidden&&!cloud.busy&&!cloud.conflict&&!cloud.paused&&navigator.onLine)cloudCheck()
+ },[2500,7000,16000][attempt92++])
+}
+function choices92(c){
+ if(!c?.local||!c.paths.length||!c.paths.every(p=>p.startsWith('entries/')))return ''
+ const L=ct
+ const describe=(s,k,id)=>{
+  const d=s.data,v=d.counts?.[k]?.[id],note=d.notes?.[k]?.[id]
+  return [d.statuses?.[k]?.[id]==='missed'?L('Missed','Пропуск'):d.statuses?.[k]?.[id]==='skip'?L('Excused','Виняток'):d.logs[k]?.includes(id)?L('Done','Виконано'):L('Not marked','Без відмітки'),v,note].filter(x=>x!=null&&x!=='').join(' · ')
+ }
+ return `<details class="choose92"><summary>${L('Resolve by day','Вибрати записи за днями')}</summary><p class="hint">${L('Choose one version of each entry. Other edits will be merged.','Обери версію кожного запису. Решта змін об’єднається.')}</p>${c.paths.map((path,i)=>{
+  const [k,id]=JSON.parse(path.slice(8))
+  const name=c.local.data.habits.find(h=>h.id===id)?.name||c.remote.data.habits.find(h=>h.id===id)?.name||id
+  return `<fieldset><legend>${esc(name)} · ${esc(k)}</legend>${['local','remote'].map(source=>`<label><input type="radio" name="entry92-${i}" value="${source}"><span><b>${source==='local'?L('Device','Пристрій'):L('Cloud','Хмара')}</b> · ${esc(describe(c[source],k,id))}</span></label>`).join('')}</fieldset>`
+ }).join('')}<button class="primary settings-action" data-resolve92>${L('Merge selected entries','Об’єднати вибрані записи')}</button></details>`
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-resolve92]'),c=cloud.conflict
+ if(!b||!c?.local||cloud.busy||!current86())return
+ const checks=b.closest('details').querySelectorAll('input:checked')
+ if(checks.length!==c.paths.length)return alert(ct('Select a version for every entry.','Обери версію кожного запису.'))
+ if(!navigator.onLine)return alert(ct('Reconnect to merge.','Для об’єднання потрібна мережа.'))
+ if(!confirm(ct('Sync the selected entries across devices?','Синхронізувати вибрані записи на всіх пристроях?')))return
+ b.disabled=true
+ try{await cloudSync({conflict:c,picks:new Map(c.paths.map((p,i)=>[p,checks[i].value]))})}finally{b.disabled=false}
+})

@@ -205,6 +205,7 @@ function analytics(){
  ${a.total||b.total?graph+'<small>'+L('Tap a bar for details','Натисни стовпчик для деталей')+'</small>':'<p>'+L('No goals for these dates. Try another period.','За ці дати немає цілей. Спробуй інший період.')+'</p>'}
  <div class="facts89"><span>${t('Поточна серія')} <b>${sr.current}</b></span><span>${t('Найдовша серія')} <b>${sr.best}</b></span></div>
  <details><summary>${L('How it works','Як рахуємо')}</summary><small>${L('Bars split each range into equal parts, rounded to days. Streaks use the full history.','Стовпчики ділять кожен період на рівні частини з округленням до дня. Серії враховують усю історію.')} ${t('Виконання гнучких цілей зараховується за завершеними періодами, поточний — якщо ціль досягнуто.')}</small></details></section>
+ <button class="card open92" data-review92><span>${L('Year in Review','Підсумки року')}<small>${L('Compare months · All time','Порівняння місяців · Весь час')}</small></span>${arrow89(true)}</button>
  <button class="card map89" data-chart85="${chart85==='map'?'week':'map'}" aria-expanded="${chart85==='map'}">${t('Річна карта активності')} ${chart85==='map'?'⌃':'⌄'}</button>${chart85==='map'?annualHeat(hs):''}</div>
  <section class="card"><div class="head89"><b>${t('Детальна статистика')}</b>${pages>1?`<span class="pager89"><button data-page85="-1" aria-label="${t('Попередній')}" ${page85?'':'disabled'}>${arrow89(false)}</button><span aria-live="polite">${page85+1} / ${pages}</span><button data-page85="1" aria-label="${t('Наступний')}" ${page85+1===pages?'disabled':''}>${arrow89(true)}</button></span>`:''}</div>${rows}${hs.length===1&&isBreak(hs[0])?breakInsights(hs[0]):''}</section></div></div>`
 }
@@ -331,4 +332,56 @@ function bulk88(){
  else if(!archived(h,today()))(h.archives??=[]).push({from:today(),to:null})
  }})
  }
+}
+
+// Calendar summaries use the same eligibility and completion rules as Analytics.
+function review92(year=new Date().getFullYear(),month=new Date().getMonth()){
+ const now=today(),hs=group89(),first=earliest(hs),start=+first.slice(0,4),end=+now.slice(0,4)
+ const L=ct,make=(y,m,d=1)=>new Date(y,m,d,12),keyAt=(m,d)=>dateKey(make(year,m,d))
+ const months=Array.from({length:12},(_,m)=>fmt(make(year,m),{month:'short'}))
+ const limit=year===end?+now.slice(5,7)-1:11
+ month=Math.min(month,limit)
+ const prev=render81
+ render81={day:now,ranges:new Map(),weekdays:new Map()}
+ try{
+  const empty=()=>({n:0,total:0}),bins=months.map(empty),week=Array.from({length:7},empty),all=empty(),annual=empty(),best=hs.map(empty)
+  let active=0,perfect=0
+  const add=(x,n,t)=>{x.n+=n;x.total+=t}
+  const rate=x=>x.total?Math.round(100*x.n/x.total)+'%':'—'
+  const score=x=>x.total?x.n/x.total:0
+  const winner=xs=>xs.reduce((a,x,i)=>x.n&&(a<0||score(x)>score(xs[a])||score(x)===score(xs[a])&&x.n>xs[a].n)?i:a,-1)
+  for(const k of dateRange(first,now)){
+   const d=dayStats(k,hs);add(all,d.n,d.total)
+   if(d.n)active++
+   if(+k.slice(0,4)!==year)continue
+   const m=+k.slice(5,7)-1
+   add(annual,d.n,d.total);add(bins[m],d.n,d.total)
+   add(week[parseDate(k).getDay()],d.n,d.total)
+   if(d.total&&d.n===d.total)perfect++
+   if(m===month)hs.forEach((h,i)=>{const a=assessment(h,k);if(a&&!a.pending)add(best[i],+a.ok,1)})
+  }
+  const day=winner(week),habit=winner(best)
+  const cut=year===end&&month===limit?+now.slice(8):31
+  const compare=m=>totals(dateRange(keyAt(m,1),keyAt(m,Math.min(cut,make(year,m+1,0).getDate()))),hs)
+  const a=compare(month),b=compare(month-1),diff=a.p-b.p
+  const row=(label,value)=>`<div class="line92"><span>${esc(label)}</span><b>${esc(String(value))}</b></div>`
+  const days=L('Days with progress','Днів із прогресом')
+  const monthName=m=>fmt(make(year,m),{month:'long',year:'numeric'})
+  const value=x=>x.total?x.n+' / '+x.total+' · '+rate(x):'—'
+  openSystem(`<section class="review92"><div class="head89"><h2>${L('Year in Review','Підсумки року')}</h2><select aria-label="${L('Year','Рік')}" id="year92">${Array.from({length:end-start+1},(_,i)=>`<option ${year===end-i?'selected':''}>${end-i}</option>`).join('')}</select></div>
+  <div class="hero92"><small>${esc(hs.length===1?hs[0].name:L('Habits','Звички')+' · '+hs.length)} · ${year}</small>
+  <strong>${rate(annual)}</strong>${annual.n} / ${annual.total} ${L('goals met','цілей виконано')}
+  <div class="months92">${bins.map((v,i)=>`<button data-month92="${i}" aria-label="${monthName(i)} · ${value(v)}" aria-pressed="${i===month}" ${i>limit?'disabled':''}><i style="height:${v.total?Math.max(3,score(v)*64):1}px"></i>${months[i].replace('.','')}</button>`).join('')}</div></div>
+  ${row(L('Perfect days','Днів із повним виконанням'),perfect)}
+  ${row(L('Best weekday','Найкращий день тижня'),day<0?'—':fmt(make(2023,0,day+1),{weekday:'long'})+' · '+rate(week[day]))}
+  <h3>${monthName(month)}</h3>
+  ${row(L('Top habit','Найуспішніша звичка'),habit<0?'—':hs[habit].name+' · '+value(best[habit]))}
+  ${row(monthName(month),value(a))}${row(monthName(month-1),value(b))}
+  ${row(L('Change','Зміна'),a.total&&b.total?(diff>0?'+':'')+diff+L(' pp',' в. п.'):'—')}
+  <p class="hint">${L('Select a bar to compare months. For the current month, both periods run through today’s day number where available. Rankings use completion rate, then goals met.','Натисни на стовпчик, щоб порівняти місяці. Для поточного місяця порівнюємо дні до сьогоднішнього числа включно, де це можливо. За однакового відсотка перемагає більша кількість виконаних цілей.')}</p>
+  <h3>${t('Весь час')}</h3>${row(days,active)}${row(L('Goals met','Виконано цілей'),value(all))}
+  <button class="settings-action" data-close-system="1">${t('Закрити')}</button></section>`)
+  $('#year92').onchange=e=>review92(+e.target.value,month)
+  for(const btn of document.querySelectorAll('[data-month92]'))btn.onclick=()=>{review92(year,+btn.dataset.month92);document.querySelector('[data-month92][aria-pressed=true]')?.focus({preventScroll:true})}
+ }finally{render81=prev}
 }

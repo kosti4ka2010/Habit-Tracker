@@ -1478,3 +1478,26 @@ main>.header h1 button.home96{appearance:none;display:inline-block;vertical-alig
  .sync91[data-phase=busy] i svg{animation:spin91 .9s linear infinite}
 }
 @keyframes spin91{to{transform:rotate(360deg)}}
+
+/* Calendar review and recovery */
+.smart89 .open92,.line92{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;color:inherit}
+.smart89 .open92{width:100%;font-weight:650}
+.open92 small{font-weight:400;margin-top:4px}
+.review92 .head89{flex-wrap:wrap;margin-bottom:12px}
+.review92 .head89 h2{margin:0;font-size:21px}
+.review92 select{width:auto;min-width:95px}
+.hero92{padding:16px 10px 10px;border:1px solid var(--line);border-radius:22px;overflow-wrap:anywhere;background:linear-gradient(150deg,color-mix(in srgb,var(--accent-readable) 18%,transparent),transparent);text-align:center;font-size:14px}
+.hero92 strong{display:block;font-size:46px;margin:4px auto;letter-spacing:-2px}
+.months92{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:12px}
+.months92 button{color:inherit;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;padding:6px 0;min-width:0;gap:6px;background:transparent;font-size:clamp(9px,2.5vw,12px);border-radius:9px;box-shadow:none;min-height:90px}
+.months92 i{width:52%;border-radius:6px;background:var(--accent-readable);opacity:.48}
+.months92 button[aria-pressed=true],.months92 button:hover{background:color-mix(in srgb,var(--accent-readable) 14%,transparent)}
+.months92 [aria-pressed=true] i{opacity:1}
+.line92{font-size:14px;padding:13px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.line92 b{text-align:right;max-width:60%;font-variant-numeric:tabular-nums}
+.review92 h3,#info92 h3{margin:20px 0 4px;font-size:18px}
+.review92 .settings-action,#info92 button{margin-top:10px}
+.choose92 fieldset{border:1px solid var(--line);border-radius:15px;margin:12px 0;min-width:0;overflow-wrap:anywhere}
+.choose92 label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.choose92 input[type=radio]{width:19px;flex:none;accent-color:var(--accent-readable)}
+@media(max-width:480px){.months92{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.months92 button{font-size:12px}.months92 i{width:40%}}

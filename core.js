@@ -51,7 +51,7 @@ function save() {
     return false;
   }
   notice.textContent = '';
-  cloudSchedule();
+  vault92.schedule();cloudSchedule();
   return true;
 }
 function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function shift(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}let render81=null;const today=()=>render81?.day??dateKey(new Date());let selected=new Date(),tab='today',editing=null;const formats86=new Map();
