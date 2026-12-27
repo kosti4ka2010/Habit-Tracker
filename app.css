@@ -1430,3 +1430,11 @@ main>.header h1 button.home96{appearance:none;display:inline-block;vertical-alig
 .nav .desktop-brand[role=button]{cursor:pointer}
 .home96:focus-visible,.desktop-brand:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .home96:active,.desktop-brand:active{opacity:.72}
+
+/* Alpha 7: compact confirmation, with a full-height touch target. */
+#undoBanner.undo-banner{width:fit-content;max-width:min(88vw,340px);min-width:0;gap:6px;border-radius:28px;padding:1px 4px 1px 16px;font-size:13px;line-height:1.25;box-shadow:0 3px 14px #0002}
+#undoBanner #undoLabel{min-width:0;overflow-wrap:anywhere}
+#undoBanner #undoButton{background:transparent!important;color:var(--accent-readable,var(--ink));box-shadow:none!important;border:0;min-height:44px;flex:none;padding:0 12px;font-size:14px;font-weight:650;border-radius:22px}
+.quick87 .top87{grid-template-columns:1fr 1.16fr}
+.quick87 .top87 button{min-width:0;overflow-wrap:anywhere}
+.quick87 .top87 svg{width:20px;height:20px}

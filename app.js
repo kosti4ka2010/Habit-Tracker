@@ -135,7 +135,7 @@ function stats(){
  ${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" aria-label="${x.k} · ${x.total?x.p+'%':'—'}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" style="${i?'':'grid-column:'+((start.getDay()+6)%7+1)+';'}--done:${x.total?x.p:0}%">${i+1}<i></i></button>`).join('')}</div>`:`<div class="plot85">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" title="${date(parseDate(x.k))} · ${x.n}/${x.total}"><b>${x.total?x.p+'%':'—'}</b><i><u style="height:${x.p}%"></u></i><small>${fmt(parseDate(x.k),{weekday:'short'})}</small><strong>${parseDate(x.k).getDate()}</strong></button>`).join('')}</div>`}
   <div class="chosen85"><b>${fmt(parseDate(d.k),{weekday:'long',day:'numeric',month:'long'})}</b>${d.total?button('date',d.n+' / '+d.total+'　↗',d.k):L('Без цілей','No goals')}</div>
  <small class="guide89">${L('Обери день, а потім натисни результат, щоб відкрити звички.','Select a day, then tap its score to open your habits.')}</small><details><summary>${L('Як рахуємо','How it works')}</summary>
- ${hint(L('Враховано план на сьогодні. Паузи, пропуски з причиною та відкриті гнучкі цілі не враховано. Ідеальні дні рахуються після завершення дня.','Includes today’s plan. Excused skips, pauses and pending flexible goals are excluded. Perfect days count after the day ends.'))}
+ ${hint(L('Враховано план на сьогодні. Паузи, старі нейтральні пропуски та відкриті гнучкі цілі не враховано. Ідеальні дні рахуються після завершення дня.','Includes today’s plan. Legacy excused skips, pauses and pending flexible goals are excluded. Perfect days count after the day ends.'))}
  </details></div><aside class="sheet85"><h2>${L('Висновки','Insights')}</h2><small>${L('За завершені дні до','Through')} ${date(past)}</small>${insights(past,group)}</aside></div></section>`
 }
 document.addEventListener('click',e=>{
@@ -471,7 +471,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 6</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 7</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
