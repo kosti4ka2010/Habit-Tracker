@@ -421,7 +421,7 @@ const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())
     entry90('data-ht83-account="sessions"',tr('Devices and logins','Пристрої та входи'),tr('Active sessions','Активні сеанси')+(c?.history?' · '+c.history.filter(x=>x.active).length:''),'today','#8062d6'))+'</div>'
   }
   securityRow85=()=>{if(!cloudEnabled)return '';const u=account();return `<button class="settings-row" data-ht83-account="${u?'overview':'recovery'}"><span class="settings-icon" style="--section-color:#5073bc">${icon('shield')}</span><span class="settings-text"><b>${u?tr('Account security','Безпека акаунта'):tr('Emergency account recovery','Відновлення акаунта')}</b><small>${u?tr('Devices · recovery kit','Пристрої · резервні коди'):tr('Use a saved kit code','Використай збережений код')}</small></span><span class="settings-chevron">${icon('chevron')}</span></button>`};
-  const previousAccount=cloudAccountView;cloudAccountView=function(){const h=previousAccount();return cloudEnabled?h+`<div class="card">${btnAccount(account()?'overview':'recovery',account()?tr('Account security','Безпека акаунта'):tr('Recover with emergency kit','Відновити через резервний комплект'))}</div>`:h};
+  const previousAccount=cloudAccountView;cloudAccountView=function(){const h=previousAccount();return cloudEnabled&&(cloud.formMode!=='register'||account())?h+`<div class="card">${btnAccount(account()?'overview':'recovery',account()?tr('Account security','Безпека акаунта'):tr('Recover with emergency kit','Відновити через резервний комплект'))}</div>`:h};
   const btnAccount=(mode,text)=>`<button type="button" data-ht83-account="${mode}" class="settings-action">${text}</button>`;
   document.addEventListener('click',e=>{const b=e.target.closest('[data-ht83-account]');if(b){e.preventDefault();e.stopPropagation();open(b.dataset.ht83Account)}},true);
   document.addEventListener('click',e=>{
@@ -471,7 +471,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Alpha 7</span>'
+ foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Beta 1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
