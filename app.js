@@ -63,7 +63,7 @@ const scheduleUI=(()=>{
 })();
 
 const weeklyReview=(()=>{
-const L=(uk,en)=>prefs.lang==='uk'?uk:en,day=()=>today();
+const L=(uk,en)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en,day=()=>today();
 let report=false,week=0,pick=-1;
 const button=(act,text,arg='',cls='')=>`<button type="button" class="e-btn ${cls}" data-eight="${act}" data-arg="${esc(String(arg))}">${text}</button>`;
 const hint=s=>`<p class="e-hint">${s}</p>`, row=(a,b)=>`<div class="e-row">${a}${b}</div>`;
@@ -94,12 +94,12 @@ function insights(end,hs){
  return insightCache.value
 }
 function computeInsights(end,hs){
- const from=shift(end,-27),rows=hs.map(h=>({h,a:summary(from,28,[h]),b:summary(shift(from,-28),28,[h])})).filter(x=>x.a.total>=5).sort((x,y)=>y.a.p-x.a.p);
- const best=rows[0],rise=rows.filter(x=>x.b.total>=5&&x.a.p>x.b.p).sort((x,y)=>(y.a.p-y.b.p)-(x.a.p-x.b.p))[0];
+ const from=shift(end,-27),rows=hs.map(h=>({h,a:summary(from,28,[h])})).filter(x=>x.a.total>=5).sort((x,y)=>y.a.p-x.a.p);
+ const best=rows[0];
  let notes=[];
  const note=(symbol,title,name,detail)=>`<div class="note85"><span aria-hidden="true">${symbol}</span><div><small>${title}</small><b>${esc(name)}</b>${hint(detail)}</div></div>`
  if(best)notes.push(note(sym(best.h),L('Найстабільніша звичка','Most consistent'),best.h.name,best.a.n+' / '+best.a.total+' · '+best.a.p+'% · '+L('за 28 днів','over 28 days')))
- if(rise)notes.push(note(sym(rise.h),L('Найбільший приріст','Most improved'),rise.h.name,rise.b.p+'% → '+rise.a.p+'% · '+L('два періоди по 28 днів','two 28-day periods')))
+
  const w=summary(shift(end,-55),56,hs).days;
  const byday=Array.from({length:7},(_,i)=>w.filter((x,j)=>j%7===i&&x.total)).filter(a=>a.length>=5).map(a=>({k:a[0].k,p:Math.round(sum(a,x=>x.n)*100/sum(a,x=>x.total))})).sort((x,y)=>x.p-y.p);
  if(byday.length===7&&byday[0].p<byday[6].p)notes.push(note(icon('stats'),L('Найнижче виконання','Lowest completion'),fmt(parseDate(byday[0].k),{weekday:'long'}),byday[0].p+'% · '+L('за 8 тижнів','over 8 weeks')))
@@ -113,15 +113,12 @@ function stats(){
  const start=monthly89?month(0):shift(now,-((now.getDay()+6)%7)+week*7)
  const end=monthly89?shift(month(1),-1):shift(start,6),size=monthly89?end.getDate():7
  const len=week===0?(monthly89?now.getDate():(now.getDay()+6)%7+1):size
- const previous=monthly89?month(-1):shift(start,-7)
- const prevLen=monthly89?(week===0?Math.min(len,shift(start,-1).getDate()):shift(start,-1).getDate()):len
  const hs=group89();
  const group=hs.length?hs:state.habits;
- const a=summary(start,size,group),b=summary(previous,prevLen,group),d=a.days[pick<0||pick>=len?len-1:pick];
+ const a=summary(start,size,group),d=a.days[pick<0||pick>=len?len-1:pick];
  const date=x=>fmt(x,{day:'numeric',month:'short'}),pct=v=>v===null?'—':v+'%';
- const delta=a.p===null||b.p===null?null:a.p-b.p
  const past=week===0?shift(now,-1):end
- const label=statFilter==='all'&&cat89?esc(categories().find(c=>c.id===cat89)?.name||''):group.length===1?esc(group[0].name):t('Усі звички')
+ const label=group.length===1?esc(group[0].name):t('Усі звички')
  return `<section class="eight e-report report85">
  <div class="title85"><div><h2>${title}</h2><small>${label}</small></div>
  <div class="e-week-nav"><button type="button" class="e-btn" data-eight="prev" aria-label="${monthly89?L('Попередній місяць','Previous month'):L('Попередній тиждень','Previous week')}">${arrow89(false)}</button><b>${monthly89?fmt(start,{month:'long',year:'numeric'}):date(start)+' – '+date(end)+' · '+end.getFullYear()}</b><button type="button" class="e-btn" data-eight="nextWeek" aria-label="${monthly89?L('Наступний місяць','Next month'):L('Наступний тиждень','Next week')}" ${week>=0?'disabled':''}>${arrow89(true)}</button></div>
@@ -130,7 +127,6 @@ function stats(){
  <div class="score85"><div class="wheel85" style="--value:${a.p||0}%"><b>${pct(a.p)}</b></div>
  <div><strong>${a.n} / ${a.total}</strong><small>${L('Виконано цілей','Goals completed')}</small></div>
  <div><strong>${a.perfect}</strong><small>${L('Ідеальні дні','Perfect days')}</small></div></div>
- <div class="compare85">${date(previous)} – ${date(shift(previous,prevLen-1))} · ${pct(b.p)} ${delta===null?'':`<b>${delta>0?'+':''}${delta} ${L('в. п.','pp')}</b>`}</div>
  ${monthly89?`<div class="month89">${Array.from({length:7},(_,i)=>`<small>${fmt(shift(start,i-(start.getDay()+6)%7),{weekday:'short'})}</small>`).join('')}
  ${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" aria-label="${x.k} · ${x.total?x.p+'%':'—'}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" style="${i?'':'grid-column:'+((start.getDay()+6)%7+1)+';'}--done:${x.total?x.p:0}%">${i+1}<i></i></button>`).join('')}</div>`:`<div class="plot85">${a.days.map((x,i)=>`<button type="button" data-eight="bar" data-arg="${i}" ${x.k>day()?'disabled':''} aria-pressed="${x===d}" title="${date(parseDate(x.k))} · ${x.n}/${x.total}"><b>${x.total?x.p+'%':'—'}</b><i><u style="height:${x.p}%"></u></i><small>${fmt(parseDate(x.k),{weekday:'short'})}</small><strong>${parseDate(x.k).getDate()}</strong></button>`).join('')}</div>`}
   <div class="chosen85"><b>${fmt(parseDate(d.k),{weekday:'long',day:'numeric',month:'long'})}</b>${d.total?button('date',d.n+' / '+d.total+'　↗',d.k):L('Без цілей','No goals')}</div>
@@ -353,7 +349,7 @@ const htAccount83=(()=>{
  const field=(label,name,kind='text',attrs='')=>`<label>${label}<input name="${name}" type="${kind}" required ${attrs} autocapitalize="none" spellcheck="false"></label>`;
  const pass=label=>field(label,'password','password','autocomplete="current-password" maxlength="128"');
  const btn=(act,label,cls='settings-action')=>`<button type="button" data-ht83-action="${act}" class="${cls}">${label}</button>`;
- const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+ const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
  const masked=()=>document.documentElement.hasAttribute('data-ht83-mask');
  function message(e){const dict={NotAllowedError:tr('Verification cancelled','Підтвердження скасовано'),kit_required:tr('Save a recovery kit first','Спершу збережи резервний комплект'),invalid_credentials:tr('Key verification failed','Ключ не підтверджено'),bad_code:tr('Invalid or already-used code.','Недійсний або вже використаний код.'),wrong_password:tr('Incorrect password.','Неправильний пароль.'),try_later:tr('Too many attempts. Try later.','Забагато спроб. Повтори пізніше.'),invalid_fields:tr('Check the fields.','Перевір поля.'),not_authenticated:tr('Sign in again.','Увійди знову.'),account_changed:tr('The account changed. Try again.','Акаунт змінився. Повтори спробу.'),change_required:tr('Change your password first.','Спочатку зміни пароль.'),forbidden:tr('Not permitted.','Доступ заборонено.')};return dict[e?.message]||tr('Security service unavailable.','Сервіс безпеки недоступний.')}
  async function call(action,data={},id=account()?.id){const r=await fetch('/api/auth',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-HT-Security':'1','Content-Type':'application/json'},body:JSON.stringify({action,...data,...(id?{account:id}:{})})});let b;try{b=await r.json()}catch{throw Error('server_unavailable')}if(!r.ok||!b.ok)throw Error(b.error||'server_unavailable');return b}
@@ -539,7 +535,7 @@ const everyday91=(()=>{
 const studio=(()=>{
 const root=document.documentElement
 let profile85=null;let folds=new Map(),mode='list',query='',drag=null,hidden=false
-const uk=(a,b)=>prefs.lang==='uk'?a:b
+const uk=(a,b)=>prefs.lang==='uk'?a:prefs.lang==='sk'?slovak93(b):b
 const svg=(p)=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+p+'"/></svg>'
 const button=(id,label,path,active=false)=>`<button type="button" data-s85="${id}" title="${label}" aria-label="${label}" class="${active?'picked':''}">${svg(path)}</button>`
 function enhance(){
@@ -573,7 +569,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.2 Alpha 1</span>'
+ foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.3</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return

@@ -1501,3 +1501,26 @@ main>.header h1 button.home96{appearance:none;display:inline-block;vertical-alig
 .choose92 label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
 .choose92 input[type=radio]{width:19px;flex:none;accent-color:var(--accent-readable)}
 @media(max-width:480px){.months92{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.months92 button{font-size:12px}.months92 i{width:40%}}
+
+/* v0.9.3 — General */
+.langs93{margin:0;padding:0;border:0;min-inline-size:0}
+.langs93 legend{font-weight:650;padding:0 0 8px}
+.langs93 label{display:flex;position:relative;align-items:center;gap:12px;min-height:54px;margin:0;padding:6px 12px;border-radius:15px;cursor:pointer;transition:background-color .16s ease}
+.langs93 label span{font:25px "Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.langs93 label input{position:absolute;opacity:0;width:1px;height:1px}
+.langs93 svg{margin-left:auto;visibility:hidden;width:21px;height:21px;color:var(--accent-readable)}
+.langs93 label:has(:checked){font-weight:650;background:color-mix(in srgb,var(--accent-readable) 11%,transparent)}
+.langs93 input:checked~svg{visibility:visible}
+.langs93 label:focus-within{outline:2px solid var(--accent-readable);outline-offset:-2px}
+@media(hover:hover){.langs93 label:hover{background:color-mix(in srgb,var(--accent-readable) 8%,transparent)}}
+.smart89 .ranges89 button[aria-pressed=true]{color:var(--bg);background:var(--accent-readable)}
+.smart89 .grid89{min-width:0;column-gap:18px}
+:lang(sk) .nav [data-tab] span{letter-spacing:-.15px}
+@media(max-width:420px){:lang(sk) .nav [data-tab] span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.langs93 label{transition:none}}
+#onboarding .langs93{display:flex;gap:4px;margin-top:14px;color:var(--ob-text,inherit);flex-wrap:wrap;justify-content:center}
+#onboarding .langs93 legend{position:absolute;clip-path:inset(50%)}
+#onboarding .langs93 label{flex-direction:column;padding:6px;gap:4px;min-height:44px;font-size:12px;min-width:70px}
+#onboarding .langs93 label:has(:checked){background:color-mix(in srgb,currentColor 10%,transparent);box-shadow:inset 0 0 0 1px currentColor}
+#onboarding .langs93 svg{display:none}
+@media(max-height:730px){#onboarding .ob-hero .ob-mark{width:82px;height:82px}}

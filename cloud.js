@@ -3,7 +3,7 @@ const cloudEnabled=location.protocol==='https:'&&(/^(?:[a-z0-9-]+\.)?habit-track
 const cloudMetaKey=profileStorageKey('habit-tracker-cloud-base-v1');
 const cloudDevicePrefs=['lastBackup','lastCelebratedDay','desktopLayout','appIcon','wall84','dim84'];
 const cloud={user:null,checked:false,busy:false,status:'',conflict:null,timer:null,paused:false,formMode:'login',abort:false};
-const ct=(en,uk)=>prefs.lang==='uk'?uk:en;
+const ct=(en,uk)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en;
 function snapshotNow(){const p=htClone(prefs);for(const k of cloudDevicePrefs)delete p[k];return {version:1,data:htClone(state),preferences:p}}
 function validCloudSnapshot(s){try{return s&&s.version===1&&s.preferences&&typeof s.preferences==='object'&&!Array.isArray(s.preferences)&&safeBackupTree(s)&&valid(s.data)}catch{return false}}
 // Only the local sync baseline is compressed. Existing JSON baselines stay readable.
@@ -50,7 +50,7 @@ function lastSync97(stamp){
  if(!stamp)try{stamp=Number(localStorage.getItem(profileStorageKey('ht-last-sync97')))}catch{}
  if(!stamp||!Number.isFinite(stamp)||!Number.isFinite(new Date(stamp).getTime()))return ''
  const d=new Date(stamp)
- return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
+ return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
 }
 function cloudStatus(s){cloud.status=s;const el=document.getElementById('ht-cloud-status');if(el)el.textContent=s}
 function cloudRerender(){if(tab==='settings'&&['','account','owner'].includes(settingsSection))render()}
@@ -276,7 +276,7 @@ const eventNames=()=>({
  suspend:ct('Suspended','Заблоковано'),unblock:ct('Unblocked','Розблоковано'),system:ct('Settings changed','Змінено налаштування'),
  announce:ct('Announcement published','Додано оголошення'),remove_news:ct('Announcement removed','Видалено оголошення')
 });
-const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
 const dashSize=v=>Number(v||0)<1024?(v||0)+' B':(v/1024).toFixed(1)+' KiB';
 const dashOptions=(choices,current)=>Object.entries(choices).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
 function cloudOwnerView(){
@@ -643,7 +643,7 @@ function openInvites() {
   box.id='invitePanel';
   box.setAttribute('aria-labelledby','inviteHeading');
   const tr=ct;
-  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',
+  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',
     {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   box.innerHTML=`<header><h2 id="inviteHeading">${tr('Invitations','Запрошення')}</h2>
     <button data-inv="close" aria-label="${tr('Close','Закрити')}">×</button></header>
@@ -775,7 +775,7 @@ async function accountPanel(mode,uid){
   const group=(label,content)=>`<details><summary>${label}</summary>${content}</details>`;
   const call=(action,data={})=>cloudCall('auth',{...data,account,action:'account_'+action});
   const note=message=>{status.textContent=message;box.scrollTop=0};
-  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
   function draw(){
     if(deleting){
       area.innerHTML=`<b>${esc(target.display_name)} · @${esc(target.username)}</b>
