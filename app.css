@@ -1115,7 +1115,6 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .menu85 [hidden],#profile87[hidden],#empty87[hidden]{display:none!important}
 #empty87{text-align:center;color:var(--muted);padding:20px 0}
 .date87{display:flex;flex-wrap:wrap;min-width:0;justify-content:center;align-items:center;gap:4px 8px}
-.calendar-head .date87 button{font-size:13px;color:var(--accent-readable,var(--ink));padding:5px 10px;min-height:36px;border-radius:18px;font-weight:600}
 
 
 /* No motion while tracking a finger. Animate only the committed destination. */
@@ -1422,3 +1421,12 @@ html[data-liquid86] body main dialog.securityPage:is(#ht83-settings,#ht83-accoun
  .daily-progress-card .ring.progress95 span,.break-card .break-success[aria-pressed=true].feedback95{animation:pulse95 340ms ease-out}
 }
 @keyframes pulse95{0%,100%{scale:1}45%{scale:1.065}}
+
+/* Stable calendar geometry in both modes. */
+.today-overview .calendar-head{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px}
+.today-overview .calendar-head>button{width:44px;min-height:44px;padding-inline:0}
+.today-overview .date87{text-align:center;font-variant-numeric:tabular-nums}
+main>.header h1 button.home96{appearance:none;display:inline-block;vertical-align:baseline;font:inherit;letter-spacing:inherit;text-shadow:inherit;text-align:inherit;color:inherit;padding:0;margin:0;border:0;min-height:44px;background:none!important;box-shadow:none!important;cursor:pointer;border-radius:8px}
+.nav .desktop-brand[role=button]{cursor:pointer}
+.home96:focus-visible,.desktop-brand:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.home96:active,.desktop-brand:active{opacity:.72}
