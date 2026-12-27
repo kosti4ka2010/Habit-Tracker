@@ -217,7 +217,7 @@ export async function onRequest({ request, env }) {
       const token = cookieValue(request, COOKIE);
       await housekeeping(env.DB);
       const state=await publicState(env.DB,user);
-      return json({ ok: true, user, ...state }, 200, token && !user ? sessionCookie('', 0) : null);
+      return json({ ok: true, user, ...state, sitekey:state.mode===2?env.HT_TURNSTILE_SITE:undefined }, 200, token && !user ? sessionCookie('', 0) : null);
     } catch {
       return json({ ok: false, error: 'server_unavailable' }, 503);
     }
@@ -248,6 +248,14 @@ export async function onRequest({ request, env }) {
       return json({ ok: true }, 200, sessionCookie('', 0));
     }
 
+    if(body.action==='available'){
+      const name=String(body.username||'').trim().toLowerCase();
+      if(!validUsername(name))return fail('invalid_fields');
+      const p=await policy(env.DB);
+      if(p.maintenance||!p.registration)return fail('registration_closed',403);
+      if(await applyRateLimit(env.DB,request,'check:'+name,env.AUTH_PASSWORD_PEPPER+'check'))return fail('try_later',429);
+      return json({ok:true,available:!await env.DB.prepare('SELECT 1 FROM users WHERE username=?').bind(name).first()});
+    }
     if (body.action !== 'login' && body.action !== 'register') {
       return json({ ok: false, error: 'invalid_request' }, 400);
     }
@@ -261,27 +269,34 @@ export async function onRequest({ request, env }) {
     }
 
     const username = usernameInput.toLowerCase();
-    if (await applyRateLimit(env.DB, request, username, env.AUTH_PASSWORD_PEPPER)) {
+    if (await applyRateLimit(env.DB, request, username, env.AUTH_PASSWORD_PEPPER+(body.action==='register'?':signup':''))) {
       return json({ ok: false, error: 'try_later' }, 429);
     }
 
     if (body.action === 'register') {
       const p=await policy(env.DB);
-      if(!p.registration||p.maintenance)return fail('registration_closed',403);
+      if(![1,2].includes(p.registration)||p.maintenance||p.users_cap>0&&(await env.DB.prepare('SELECT count(*) n FROM users').first()).n>=p.users_cap)return fail('registration_closed',403);
       if (cookieValue(request, COOKIE) && await currentUser(env.DB, request)) {
         return json({ ok: false, error: 'sign_out_first' }, 409);
       }
       const displayName = typeof body.display_name === 'string'
         ? body.display_name.trim().replace(/\s+/g, ' ') : '';
-      if (!displayName || [...displayName].length > 60 ||
-          typeof body.invitation !== 'string') {
-        return json({ ok: false, error: 'invalid_fields' }, 400);
-      }
-      const digest = await invitationDigest(body.invitation);
-      if (!/^HT[A-F0-9]{32}$/.test(body.invitation.trim().toUpperCase().replace(/[ -]/g,'')) ||
-          !(await invitationsReady(env.DB)) ||
-          !(await env.DB.prepare('SELECT id FROM invitations WHERE '+usableInvitation).bind(digest).first())) {
-        return json({ ok: false, error: 'invalid_invitation' }, 403);
+      if (!displayName || [...displayName].length > 60)return fail('invalid_fields');
+      const email=body.email==null?'':typeof body.email==='string'?body.email.trim():null;
+      if(email===null||email.length>254||email&&(!/^[^\s@<>]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(email)||/[\x00-\x1f\x7f]/.test(email)))return fail('invalid_email');
+      const open=p.registration===2;
+      let digest=null;
+      if(open){
+        if(!env.HT_TURNSTILE_SECRET||!env.HT_TURNSTILE_SITE||typeof body.challenge!=='string'||!body.challenge||body.challenge.length>2048)return fail('challenge_failed',403);
+        const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
+          method:'POST',body:new URLSearchParams({secret:env.HT_TURNSTILE_SECRET,response:body.challenge}),
+          signal:AbortSignal.timeout(8000)
+        }).then(r=>r.ok?r.json():null).catch(()=>null);
+        if(!check?.success||check.hostname!==new URL(request.url).hostname||check.action!=='signup')return fail('challenge_failed',403);
+      }else{
+        if(typeof body.invitation!=='string'||!/^HT[A-F0-9]{32}$/.test(body.invitation.trim().toUpperCase().replace(/[ -]/g,'')))return fail('invalid_invitation',403);
+        digest=await invitationDigest(body.invitation);
+        if(!await invitationsReady(env.DB)||!await env.DB.prepare('SELECT id FROM invitations WHERE '+usableInvitation).bind(digest).first())return fail('invalid_invitation',403);
       }
       const existing = await env.DB.prepare(
         'SELECT id FROM users WHERE username = ? LIMIT 1'
@@ -298,10 +313,12 @@ export async function onRequest({ request, env }) {
         // Losing a race inserts zero rows in every statement.
         const result = await env.DB.batch([
           env.DB.prepare(`INSERT INTO users(id,username,display_name,password_hash,role,created_at)
-            SELECT ?,?,?,?,'user',? FROM invitations WHERE ${usableInvitation}
-              AND EXISTS(SELECT 1 FROM ht_policy_v3 WHERE registration=1 AND maintenance=0
+            SELECT ?,?,?,?,'user',? WHERE ${open?'1':'EXISTS(SELECT 1 FROM invitations WHERE '+usableInvitation+')'}
+              AND EXISTS(SELECT 1 FROM ht_policy_v3 WHERE registration=? AND maintenance=0
               AND (users_cap=0 OR (SELECT count(*) FROM users)<users_cap))`)
-            .bind(userId,username,displayName,passwordHash,now,digest),
+            .bind(userId,username,displayName,passwordHash,now,...(open?[]:[digest]),p.registration),
+          env.DB.prepare('INSERT INTO ht_registrations(uid,method,email) SELECT id,?,? FROM users WHERE id=?')
+            .bind(open?'open':'invite',email||null,userId),
           env.DB.prepare(`INSERT INTO invitation_uses(invite_id,user_id,used_at)
             SELECT i.id,u.id,unixepoch() FROM invitations i JOIN users u ON u.id=? WHERE i.code_hash=?`)
             .bind(userId,digest),
@@ -309,7 +326,7 @@ export async function onRequest({ request, env }) {
           env.DB.prepare('INSERT INTO sessions(token_hash,user_id,created_at,expires_at) SELECT ?,id,?,? FROM users WHERE id=?')
             .bind(tokenHash,now,now+SESSION_SECONDS,userId)
         ]);
-        if (!result[0].meta.changes) return json({ok:false,error:'invalid_invitation'},403);
+        if (!result[0].meta.changes) return fail(open?'registration_closed':'invalid_invitation',403);
       } catch (error) {
         if (/UNIQUE constraint failed: users\.username/i.test(error?.message || '')) return json({ ok: false, error: 'username_unavailable' }, 409);
         throw error;
@@ -464,7 +481,11 @@ async function accountAction(env,request,b){
 
 // Additive migration, safe to run on v0.7.6 and Beta databases.
 export async function setup(db){
-  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='ht_policy_v3' AND type='table'").first())return;
+  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='ht_registrations' AND type='table'").first())return;
+  const registrationTable='CREATE TABLE IF NOT EXISTS ht_registrations(uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,method TEXT NOT NULL,email TEXT)';
+  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='ht_policy_v3' AND type='table'").first()){
+    await db.prepare(registrationTable).run();return;
+  }
   const sql=[
     `CREATE TABLE IF NOT EXISTS account_security(user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,recovery_hash TEXT)`,
     `CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY NOT NULL,code_hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,max_uses INTEGER NOT NULL CHECK(max_uses BETWEEN 1 AND 100),created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,expires_at INTEGER,revoked_at INTEGER)`,
@@ -495,7 +516,7 @@ export async function setup(db){
         (SELECT rowid FROM sessions WHERE user_id=NEW.user_id AND expires_at>unixepoch()
         ORDER BY created_at DESC,rowid DESC LIMIT (SELECT sessions_cap FROM ht_policy_v3)); END`
   ];
-  await db.batch(sql.map(q=>db.prepare(q)));
+  await db.batch([...sql,registrationTable].map(q=>db.prepare(q)));
 }
 export function audit(db,action,subject){
   return db.prepare('INSERT INTO ht_events(action,subject) VALUES (?,?)').bind(action,subject);
@@ -522,7 +543,7 @@ async function publicState(db,user){
     user.backup=!!await db.prepare("SELECT 1 FROM account_security WHERE user_id=? AND recovery_hash IS NOT NULL AND (recovery_hash NOT LIKE 'v2:%' OR CAST(substr(recovery_hash,4,10) AS INTEGER)>unixepoch())").bind(user.id).first();
   }
   const news=await db.prepare('SELECT * FROM ht_news WHERE starts<=unixepoch() AND ends>unixepoch() ORDER BY starts DESC LIMIT 20').all();
-  return {news:news.results,maintenance:!!p.maintenance,registration:!!p.registration&&!p.maintenance};
+  return {news:news.results,maintenance:!!p.maintenance,registration:!!p.registration&&!p.maintenance,mode:p.maintenance?0:p.registration};
 }
 async function housekeeping(db){
   const p=await policy(db);
