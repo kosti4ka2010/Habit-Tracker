@@ -155,6 +155,7 @@ async function dashboard(db,p,offset){
   const filter=({active:'COALESCE(h.blocked,0)<=unixepoch()',blocked:'h.blocked>unixepoch()',owner:"u.role='owner'",user:"u.role='user'"})[p.get('filter')];
   const order=({old:'u.created_at ASC',seen:'h.seen DESC',name:'u.username ASC'})[p.get('sort')];
   const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,
+    COALESCE((SELECT revision FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0),0) sync_revision,
     (SELECT count(*) FROM sessions WHERE user_id=u.id AND expires_at>unixepoch()) active_sessions,
     (SELECT length(CAST(payload AS BLOB)) FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0) bytes,
     (SELECT i.label FROM invitation_uses v JOIN invitations i ON i.id=v.invite_id WHERE v.user_id=u.id) invitation
