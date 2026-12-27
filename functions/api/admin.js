@@ -17,6 +17,7 @@ export async function onRequest({request,env}) {
       const raw=await limitedText(request,4096);
       let body;try{body=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_request'},400)}
       if(!body||typeof body.action!=='string')return invalidInviteRequest();
+      if(body.action==='system'&&body.registration===2&&(!env.HT_TURNSTILE_SITE||!env.HT_TURNSTILE_SECRET))return json({ok:false,error:'challenge_failed'},503);
       if(['system','announce','remove_news','suspend','unblock','require_password','pause','resume'].includes(body.action))
         return await manage(env.DB,user,body);
       if(body.action==='delete_user'){
@@ -103,7 +104,7 @@ async function manage(db,user,b){
   const act=b.action;
   if(act==='system'){
     const {registration,maintenance,sync,users_cap,sessions_cap,days,revision}=b;
-    if(![registration,maintenance,sync].every(v=>int(v,1))||!int(users_cap,1000000)||
+    if(!int(registration,2)||![maintenance,sync].every(v=>int(v,1))||!int(users_cap,1000000)||
        !int(sessions_cap,100)||![0,1,7,30,90,365].includes(days)||!Number.isSafeInteger(revision))return invalid();
     const [result]=await db.batch([
       db.prepare(`UPDATE ht_policy_v3 SET registration=?,maintenance=?,sync=?,users_cap=?,sessions_cap=?,days=?,revision=revision+1
@@ -154,12 +155,12 @@ async function dashboard(db,p,offset){
   const q=(p.get('q')||'').trim().slice(0,80).toLowerCase().replace(/^@/,'');
   const filter=({active:'COALESCE(h.blocked,0)<=unixepoch()',blocked:'h.blocked>unixepoch()',owner:"u.role='owner'",user:"u.role='user'"})[p.get('filter')];
   const order=({old:'u.created_at ASC',seen:'h.seen DESC',name:'u.username ASC'})[p.get('sort')];
-  const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,
+  const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,r.email,r.method,
     COALESCE((SELECT revision FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0),0) sync_revision,
     (SELECT count(*) FROM sessions WHERE user_id=u.id AND expires_at>unixepoch()) active_sessions,
     (SELECT length(CAST(payload AS BLOB)) FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0) bytes,
     (SELECT i.label FROM invitation_uses v JOIN invitations i ON i.id=v.invite_id WHERE v.user_id=u.id) invitation
-    FROM users u LEFT JOIN ht_people h ON h.uid=u.id WHERE
+    FROM users u LEFT JOIN ht_people h ON h.uid=u.id LEFT JOIN ht_registrations r ON r.uid=u.id WHERE
     (instr(lower(u.username),?) OR instr(lower(u.display_name),?) OR instr(u.display_name,?))
     AND ${typeof filter==='string'?filter:'1'} ORDER BY ${typeof order==='string'?order:'u.created_at DESC'},u.username LIMIT ? OFFSET ?`)
     .bind(q,q,(p.get('q')||'').trim().slice(0,80),PAGE_SIZE+1,offset).all();
@@ -167,6 +168,8 @@ async function dashboard(db,p,offset){
     (SELECT COUNT(*) FROM users) accounts,
     (SELECT COUNT(*) FROM sessions WHERE expires_at>unixepoch()) active_sessions,
     (SELECT COUNT(*) FROM ht_people WHERE blocked>unixepoch()) blocked,
+    (SELECT COUNT(*) FROM users WHERE created_at>=unixepoch()-86400) new_day,
+    (SELECT COUNT(*) FROM users WHERE created_at>=unixepoch()-2592000) new_month,
     (SELECT COUNT(*) FROM users WHERE created_at>=unixepoch()-604800) recent,
     (SELECT COUNT(*) FROM ht_people WHERE seen>=unixepoch()-86400) daily,
     (SELECT COUNT(*) FROM invitations WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at>unixepoch()) AND
