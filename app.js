@@ -9,7 +9,7 @@ const scheduleUI=(()=>{
   if(!prefs.dayGroups||!hs.some(part))return groupedToday(hs,k);
   return [1,2,3,0].map(i=>{
    const all=hs.filter(h=>part(h)===i).sort((x,y)=>order(x).localeCompare(order(y)));
-   const visible=all.filter(h=>k!==today()||!prefs.hideCompleted||!done(h.id,k));
+   const visible=all.filter(h=>k>today()||!prefs.hideCompleted||!done(h.id,k));
    if(!visible.length)return '';
    const n=all.filter(h=>done(h.id,k)).length;
    return `<details class="day-block" data-part90="${i}" data-complete95="${n===all.length}" ${prefs.dayFold&&n===all.length?'':'open'}><summary><strong>${names()[i]}</strong><small>${i?prefs.dayTimes[i-1]:''}</small><span>${n}/${all.length}</span><span class="release-chevron">${icon('chevron')}</span></summary>${visible.map(h=>{
@@ -59,7 +59,7 @@ const scheduleUI=(()=>{
   const el=document.createElement('input');el.type='time';el.dataset.clock='';el.setAttribute('aria-label',ct('Exact time','Точний час'));
   b.replaceWith(el);const cancel=document.createElement('button');cancel.type='button';cancel.dataset.timeAction='clear';cancel.textContent='×';cancel.setAttribute('aria-label',t('Скасувати'));el.after(cancel);el.focus();try{el.showPicker?.()}catch{}
  });
- return {page,list,part,order}
+ return {page,list,part,order,names}
 })();
 
 const weeklyReview=(()=>{
@@ -434,6 +434,108 @@ const r=await call(act,v,act==='recover_kit'?null:current);if(!d.open||masked())
  return {init};
 })();
 
+// Everyday actions share the same undo, validation and sync path as the editor.
+const everyday91=(()=>{
+ const l=(en,uk)=>ct(en,uk)
+ const path=d=>`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
+ const glyph={history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',goal:'M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4M12 12l9-9M17 3v4h4',move:'M4 7h16M4 12h10M4 17h6M16 17h6m-3-3 3 3-3 3',sync:'M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6',ok:'M4 12l5 5L20 6',error:'M6 6l12 12M6 18L18 6'}
+ let phase='',pending=false,reset,reason=''
+ function syncBox(){
+  if(!activeCloudProfile||!cloudEnabled)return ''
+  const title=l('Sync now','Синхронізувати')+' · '+(/Mac/.test(navigator.platform)?'⌘ ⇧ S':'Ctrl + Shift + S')
+  const detail=phase==='busy'?l('Syncing…','Синхронізація…'):phase==='error'?l('Retry sync','Повторити спробу'):lastSync97()||l('Sync now','Синхронізувати')
+  return `<button type="button" class="sync91" data-a91="sync" data-phase="${phase}" aria-label="${title}" aria-busy="${pending}" title="${esc([title,lastSync97(),reason].filter(Boolean).join('\n'))}"><i>${path(glyph[phase]||glyph.sync)}</i><span><b>${esc(cloud.user?.display_name||l('Cloud profile','Хмарний профіль'))}</b><small role="status">${esc(detail)}</small></span></button>`
+ }
+ function paint(){
+  const el=document.querySelector('.sync91')
+  if(el)el.outerHTML=syncBox()
+ }
+ async function sync(){
+  if(!activeCloudProfile||!cloudEnabled||pending||cloud.busy||document.documentElement.hasAttribute('data-ht83-mask'))return
+  clearTimeout(reset);pending=true;phase='busy';reason='';paint()
+  try{
+   const ok=navigator.onLine&&await cloudCheck()
+   phase=ok?'ok':'error'
+   if(!ok)reason=navigator.onLine?cloud.status:l('Offline','Немає з’єднання')
+  }catch{phase='error';reason=l('Try again','Повтори спробу')}
+  finally{pending=false;paint();reset=setTimeout(()=>{phase='';reason='';paint()},phase==='ok'?1700:4800)}
+ }
+ const canGoal=(h,k)=>!isBreak(h)&&rule(h,k).type!=='check'&&h.created<=k&&!archived(h,k)
+ const row=(action,h,label)=>`<button type="button" data-a91="${action}" data-id91="${esc(h.id)}">${path(glyph[action])}${label}</button>`
+ function menu(h,manage){
+  const k=today()
+  return (canGoal(h,k)&&(manage||dateKey(selected)===k)?row('goal',h,l('Change target','Змінити ціль')):'')+
+   row('history',h,l('Habit history','Історія звички'))+
+   (!archived(h,k)&&prefs.dayGroups?row('move',h,l('Time of day','Період дня')):'')
+ }
+ function goal(h){
+  const k=today()
+  if(!canGoal(h,k)||readFailed)return
+  const v=targetInfo(h,k),unit=rule(h,k).type==='time'?l('min','хв'):v.unit
+  const period=({day:l('Daily target','Ціль на день'),week:l('Weekly target','Ціль на тиждень'),month:l('Monthly target','Ціль на місяць')})[rule(h,k).period]||l('Target','Ціль')
+  const growth=h.targets?.some(x=>x.grow88&&x.from>k)
+  openSystem(`<h2>${esc(h.name)}</h2><form id="goal91"><label for="number91">${period} ${esc(unit||'')}</label><input id="number91" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="${v.target}"><p class="hint">${l('Applies from today. Earlier targets stay unchanged.','Діє від сьогодні. Попередні цілі збережуться.')} ${growth?l('Changing this stops scheduled increases.','Зміна зупинить поступове збільшення цілі.'):''}</p><div class="system-actions"><button type="button" data-close-system="1">${t('Скасувати')}</button><button class="primary">${t('Зберегти')}</button></div></form>`)
+  const field=$('#number91');field.focus();field.select()
+  $('#goal91').onsubmit=e=>{
+   e.preventDefault()
+   const n=field.valueAsNumber
+   if(!Number.isInteger(n)||n<1||n>9999)return
+   closeSystem()
+   if(n===v.target||readFailed||today()!==k||!state.habits.includes(h))return
+   mutate(()=>{clearGrowth88(h,k);setTarget(h,k,n,v.unit||'')})
+  }
+ }
+ function history(h,offset=0){
+  const end=shift(parseDate(today()),-offset),start=shift(end,-13)
+  const rows=[]
+  for(let i=0;i<14;i++){
+   const d=shift(end,-i),k=dateKey(d)
+   if(k<h.created)break
+   const q=amount(h,k),v=targetInfo(h,k),r=rule(h,k),note=state.notes?.[k]?.[h.id]
+   const missed=status(h,k)==='missed',yes=done(h.id,k)
+   const label=missed?(isBreak(h)?l('Setback','Невдалий день'):l('Missed','Пропущено')):yes?l('Completed','Виконано'):neutral(h,k)?l('Paused or excused','Пауза або виняток'):!planned(h,k)?l('Not scheduled','Не заплановано'):l('No entry','Без запису')
+   const count=!missed&&r.type!=='check'&&(q||planned(h,k))?q+(r.period==='day'?' / '+v.target:'')+' '+(r.type==='time'?l('min','хв'):v.unit||''):''
+   rows.push(`<div class="log91"><b>${fmt(d,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><span class="${missed?'miss91':yes?'yes91':''}">${esc(count||label)}</span>${note?'<small>'+esc(note)+'</small>':''}</div>`)
+  }
+  openSystem(`<h2>${esc(h.name)}</h2><div class="pager91"><button data-a91="older" ${dateKey(start)<=h.created?'disabled':''}>‹ ${l('Earlier','Раніше')}</button><button data-a91="newer" ${!offset?'disabled':''}>${l('Later','Пізніше')} ›</button></div>${rows.join('')||l('No history yet','Історії ще немає')}<button class="settings-action" data-close-system="1">${t('Закрити')}</button>`)
+  for(const btn of document.querySelectorAll('.pager91 button'))btn.onclick=()=>history(h,offset+(btn.dataset.a91==='older'?14:-14))
+  $('#systemDialog').scrollTop=0
+ }
+ function move(h,part,before=null){
+  if(readFailed||!state.habits.includes(h)||![0,1,2,3].includes(part))return
+  const changed=scheduleUI.part(h)!==part
+  if(!changed&&(!before||before===h))return
+  if(!changed&&before&&prefs.dayGroups&&scheduleUI.order(h)!==scheduleUI.order(before)){
+   alert(l('Fixed times determine the order. Edit the time to reorder.','Порядок задає точний час. Зміни його, щоб змінити порядок.'));return
+  }
+  if(changed&&h.at8&&!confirm(l('Remove the fixed time ','Прибрати точний час ')+h.at8+l(' and move this habit?',' і перемістити звичку?')))return
+  mutate(()=>{
+   if(changed){h.part8=part;h.at8=''}
+   if(before&&before!==h&&state.habits.includes(before)){
+    const index=state.habits.indexOf(before)
+    state.habits.splice(state.habits.indexOf(h),1)
+    state.habits.splice(index,0,h)
+   }
+  })
+ }
+ function periods(h){
+  openSystem(`<h2>${esc(h.name)}</h2><div class="menu-list">${[1,2,3,0].map(i=>`<button data-period91="${i}">${scheduleUI.names()[i]} ${i===scheduleUI.part(h)?'✓':''}</button>`).join('')}<button data-close-system="1">${t('Закрити')}</button></div>`)
+  for(const el of document.querySelectorAll('[data-period91]'))el.onclick=()=>{closeSystem();move(h,+el.dataset.period91)}
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a91]');if(!b)return
+  const action=b.dataset.a91
+  if(action==='sync')return sync()
+  const h=state.habits.find(x=>x.id===b.dataset.id91)
+  if(h)({history,goal,move:periods})[action]?.(h)
+ })
+ document.addEventListener('keydown',e=>{
+  if(!desktopActive()||!activeCloudProfile||e.repeat||!e.shiftKey||!(e.metaKey||e.ctrlKey)||e.altKey||e.code!=='KeyS'||document.querySelector('dialog[open]'))return
+  e.preventDefault();sync()
+ })
+ return {syncBox,paint,menu,move,history}
+})()
+;
 const studio=(()=>{
 const root=document.documentElement
 let profile85=null;let folds=new Map(),mode='list',query='',drag=null,hidden=false
@@ -471,7 +573,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.0 Beta 1</span>'
+ foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v0.9.1 Alpha 1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -511,14 +613,40 @@ document.addEventListener('keydown',e=>{
  if(e.code==='KeyN'&&tab==='today')document.getElementById('add').click()
  if(/^[1-4]$/.test(e.key))document.querySelectorAll('.nav [data-tab]')[+e.key-1].click()
 })
-document.addEventListener('dragstart',e=>{let c=e.target.closest('[data-habit-card]');if(!desktopActive()||!c||query||dateKey(selected)!==today())return;drag=c;e.dataTransfer.setData('text/plain',c.querySelector('.name b')?.textContent||'')})
-function clear(){document.querySelector('.drop85')?.classList.remove('drop85')}
-document.addEventListener('dragover',e=>{if(!drag)return;let c=e.target.closest('[data-habit-card]');clear();if(c&&c!==drag&&!c.closest('.pinned87')){e.preventDefault();c.classList.add('drop85')}})
-document.addEventListener('dragend',()=>{drag=null;clear()})
-document.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();clear();let c=e.target.closest('[data-habit-card]'),src=drag;drag=null;if(!c||c===src||c.closest('.pinned87')||src.closest('.pinned87')||device85.drag87!=='on')return
- let [a,b]=[src,c].map(el=>state.habits.find(h=>h.id===el.dataset.habitCard));if(!a||!b||readFailed||tab!=='today'||!src.isConnected||!desktopActive()||dateKey(selected)!==today())return
- if(prefs.dayGroups)for(let k of ['at8','part8'])[a[k],b[k]]=[b[k],a[k]]
- let i=state.habits.indexOf(a),j=state.habits.indexOf(b);[state.habits[i],state.habits[j]]=[b,a];save();render()})
+function clear(){document.querySelectorAll('.drop85').forEach(el=>el.classList.remove('drop85'))}
+function stopDrag(){drag=null;clear();document.querySelector('.zones91')?.remove()}
+document.addEventListener('dragstart',e=>{
+ const c=e.target.closest('[data-habit-card]')
+ if(!c)return
+ clearHold87()
+ if(!desktopActive()||query||dateKey(selected)!==today()||!c.draggable||readFailed||c.closest('.pinned87')){e.preventDefault();return}
+ drag=c;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',c.querySelector('.name b')?.textContent||'')
+ if(prefs.dayGroups)requestAnimationFrame(()=>{
+  if(drag===c)document.body.insertAdjacentHTML('beforeend','<div class="zones91">'+[1,2,3,0].map(i=>`<div data-zone91="${i}">${scheduleUI.names()[i]}</div>`).join('')+'</div>')
+ })
+})
+function destination(t){
+ if(!drag||!drag.isConnected||t.closest('.pinned87'))return null
+ const card=t.closest('[data-habit-card]')
+ if(card===drag)return null
+ return card||t.closest('[data-zone91],details[data-part90]')
+}
+document.addEventListener('dragover',e=>{
+ const to=destination(e.target);if(!drag)return
+ clear();if(to){e.preventDefault();to.classList.add('drop85')}
+})
+document.addEventListener('dragend',stopDrag)
+window.addEventListener('blur',stopDrag)
+document.addEventListener('drop',e=>{
+ if(!drag)return
+ e.preventDefault()
+ const to=destination(e.target),src=drag;stopDrag()
+ if(!to||tab!=='today'||!desktopActive()||dateKey(selected)!==today())return
+ const a=state.habits.find(h=>h.id===src.dataset.habitCard),b=state.habits.find(h=>h.id===to.dataset.habitCard)
+ if(!a)return
+ const part=!prefs.dayGroups?scheduleUI.part(a):b?scheduleUI.part(b):Number(to.dataset.zone91??to.dataset.part90)
+ everyday91.move(a,part,b)
+})
 return {enhance}
 })();
 ;

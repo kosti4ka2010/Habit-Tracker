@@ -35,8 +35,30 @@ function buildDemoData(endDate=new Date()){
 }
 function loadDemo(){if(hasRecords()||readFailed){alert(t('Демодані можна завантажити лише у порожній застосунок.'));return}if(!confirm(t('Завантажити демодані в порожній застосунок?')))return;const data=importData81(buildDemoData());if(!valid(data)||!writeData(data,prefs))return;clearTransient();tab='today';settingsSection='';render();$('main').scrollTop=0}
 function emptyCard(kind){return `<div class="card empty-state"><div class="empty-icon">${icon(kind==='stats'?'stats':'checklist')}</div><h2>${t(kind==='stats'?'Твоя історія починається тут':'Почни з малого')}</h2><p>${kind==='stats'?ct('Create a habit and check it off in Today to see your progress here.','Створи звичку й відміть її у «Сьогодні», щоб побачити прогрес.'):ct('Enter a name or choose a template. You can change the schedule later.','Введи назву або обери шаблон. Розклад можна змінити пізніше.')}</p><button class="primary" data-create-habit="1">${t('Створити звичку')}</button><button class="settings-action" data-templates="1">${t('Обрати шаблон')}</button></div>`}
-function showTemplates(){openSystem(`<h2>${t('Обрати шаблон')}</h2><div class="template-list">${habitTemplates.map(m=>`<button data-template="${m.id}"><span class="template-emoji">${m.emoji}</span><span><b>${t(m.name)}</b><small>${t(m.goal)}</small></span>${icon('chevron')}</button>`).join('')}</div><button class="settings-action" data-close-system="1">${t('Скасувати')}</button>`)}
-function chooseTemplate(id){const m=habitTemplates.find(x=>x.id===id);if(!m)return;closeSystem();if($('#editor').open)$('#editor').close();edit();editorKind=m.kind||'build';$('#name').value=t(m.name);$('#goal').value=t(m.goal);$('#trackingType').value=m.type;$('#goalPeriod').value=m.period;updatePeriodEditor();updateCounterEditor();$('#dailyTarget').value=m.target;$('#unit').value=m.type==='time'?t('хвилин'):m.unit;$('#counterStep').value=m.step;$('#habitColor').value=m.color;editorIconMode='emoji';$('#emojiInput').value=m.emoji;iconEditor();renderKindEditor()}
+function templates91(){
+ const base={type:'check',period:'day',target:1,step:1,unit:''}
+ return [...habitTemplates,
+ {...base,id:'drink91',name:ct('Drink water','Пити воду'),goal:ct('6 glasses a day','6 склянок на день'),emoji:'💧',color:'blue',type:'count',target:6,unit:ct('glasses','склянок')},
+ {...base,id:'stretch91',name:ct('Stretching','Розтяжка'),goal:ct('Stretch for 5 minutes','5 хвилин розтяжки'),emoji:'🧘',color:'green',type:'time',target:5,unit:'min'},
+ {...base,id:'rest91',kind:'break',name:ct('Phone-free bedtime','Без телефона перед сном'),goal:ct('Put the phone away before bed','Відкласти телефон перед сном'),emoji:'🌙',color:'purple'}]
+}
+function showTemplates(){
+ const search=ct('Search templates','Пошук шаблонів')
+ openSystem(`<h2>${t('Обрати шаблон')}</h2><input id="search91" type="search" aria-label="${search}" placeholder="${search}"><div class="pager91">${[ct('All','Усі'),ct('Build','Формувати'),ct('Break','Позбутися')].map((v,i)=>`<button data-kind91="${['all','build','break'][i]}" aria-pressed="${!i}">${v}</button>`).join('')}</div><div class="template-list">${templates91().map(m=>`<button data-template="${m.id}" data-group91="${m.kind||'build'}"><span class="template-emoji">${m.emoji}</span><span><b>${t(m.name)}</b><small>${t(m.goal)}</small></span>${icon('chevron')}</button>`).join('')}</div><p id="empty91" hidden>${ct('No matches','Нічого не знайдено')}</p><button class="settings-action" data-close-system="1">${t('Скасувати')}</button>`)
+ let group='all'
+ const input=$('#search91'),filters=document.querySelectorAll('[data-kind91]')
+ function filter(){
+  let found=false
+  for(const b of document.querySelectorAll('[data-group91]')){
+   b.hidden=!(group==='all'||group===b.dataset.group91)||!b.textContent.toLowerCase().includes(input.value.trim().toLowerCase())
+   if(!b.hidden)found=true
+  }
+  $('#empty91').hidden=found
+ }
+ input.oninput=filter
+ for(const b of filters)b.onclick=()=>{group=b.dataset.kind91;for(const x of filters)x.setAttribute('aria-pressed',String(b===x));filter()}
+}
+function chooseTemplate(id){const m=templates91().find(x=>x.id===id);if(!m)return;closeSystem();if($('#editor').open)$('#editor').close();edit();editorKind=m.kind||'build';$('#name').value=t(m.name);$('#goal').value=t(m.goal);$('#trackingType').value=m.type;$('#goalPeriod').value=m.period;updatePeriodEditor();updateCounterEditor();$('#dailyTarget').value=m.target;$('#unit').value=m.type==='time'?t('хвилин'):m.unit;$('#counterStep').value=m.step;$('#habitColor').value=m.color;editorIconMode='emoji';$('#emojiInput').value=m.emoji;iconEditor();renderKindEditor()}
 // The welcome flow follows the approved five-screen concept; the light artwork stays
 // consistent while appearance preferences are staged until the final screen.
 function startOnboarding(replay){if(onboarding)return;onboarding={step:0,replay,theme:prefs.theme,displayTheme:'system',accent:prefs.accent,paletteStyle:prefs.paletteStyle,themePack:prefs.themePack,customAccent:prefs.customAccent,themeChanged:false,accentChanged:false,paletteChanged:false,packChanged:false,backup:null};const box=document.createElement('div');box.id='onboarding';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Habit Tracker — Onboarding');document.body.append(box);$('main').inert=true;$('.nav').inert=true;document.documentElement.classList.add('onboarding-open');box.addEventListener('click',onboardingClick);box.addEventListener('change',onboardingChange);renderOnboarding()}

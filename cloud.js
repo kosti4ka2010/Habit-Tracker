@@ -39,6 +39,7 @@ function current86(){
  return !cloud.paused&&!readFailed&&cloud.user?.id===activeCloudProfile&&localStorage.getItem(CLOUD_PROFILE_POINTER)===activeCloudProfile
 }
 function syncStamp97(revision){
+ queueMicrotask(()=>everyday91.paint())
  const now=Date.now()
  try{localStorage.setItem(profileStorageKey('ht-last-sync97'),String(now))}catch{}
  cloudStatus(lastSync97(now)+(cloudIsOwner()?ct(' · revision ',' · ревізія ')+revision:''))
