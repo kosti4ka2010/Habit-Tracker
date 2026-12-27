@@ -100,11 +100,13 @@ function series(h){
  if(!cache.has(h))cache.set(h,computeSeries812(h));
  return cache.get(h)
 }
-function computeSeries812(h){let current=0,best=0;for(const k of dateRange(h.created,today())){const a=assessment(h,k);if(isBreak(h)&&!a&&k<today()&&planned(h,k)&&!neutral(h,k))current=0;if(!a||a.pending)continue;if(a.ok){current++;best=Math.max(best,current)}else current=0}return {current,best}}
+// A missed day resets streaks even while a weekly/monthly goal is pending.
+function missed97(h,k){return status(h,k)==='missed'&&!paused(h,k)}
+function computeSeries812(h){let current=0,best=0;for(const k of dateRange(h.created,today())){const a=assessment(h,k);if(missed97(h,k)){current=0;continue}if(isBreak(h)&&!a&&k<today()&&planned(h,k)&&!neutral(h,k))current=0;if(!a||a.pending)continue;if(a.ok){current++;best=Math.max(best,current)}else current=0}return {current,best}}
 function streak(h){
  let n=0;
  for(let d=parseDate(today());dateKey(d)>=h.created;d=shift(d,-1)){
-  const k=dateKey(d),a=assessment(h,k);
+  const k=dateKey(d),a=assessment(h,k);if(missed97(h,k))break;
   if(!a){if(isBreak(h)&&k<today()&&planned(h,k)&&!neutral(h,k))break;continue}
   if(a.pending)continue;
   if(!a.ok)break;
@@ -118,7 +120,7 @@ function overallSeries(hs){
  const cache=statsIndex812();
  return cache.overall??(cache.overall=allStreaks812(hs,cache))
 }
-function computeOverall812(hs){let current=0,best=0;for(const k of dateRange(earliest(hs),today())){const d=dayStats(k,hs);if(hs.some(h=>isBreak(h)&&planned(h,k)&&!neutral(h,k)&&breakStatus(h,k)==='none')){if(k<today())current=0;continue}if(!d.total)continue;if(d.n===d.total){current++;best=Math.max(current,best)}else current=0}return {current,best}}
+function computeOverall812(hs){let current=0,best=0;for(const k of dateRange(earliest(hs),today())){const d=dayStats(k,hs);if(hs.some(h=>missed97(h,k))){current=0;continue}if(hs.some(h=>isBreak(h)&&planned(h,k)&&!neutral(h,k)&&breakStatus(h,k)==='none')){if(k<today())current=0;continue}if(!d.total)continue;if(d.n===d.total){current++;best=Math.max(current,best)}else current=0}return {current,best}}
 
 let calendarMode='week',period=prefs.statsPeriod,heatYear=new Date().getFullYear(),heatPick=null,statFilter='all';
 const multiColors=['blue','green','purple','orange','cyan','red','yellow'];function colorStyle(h){let color=h.color;if(!Object.hasOwn(palette,color||'')){if(prefs.accent!=='multi')return '';const i=[...String(h.id)].reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,0);color=multiColors[i%multiColors.length]}const dark=prefs.holiday||prefs.theme==='dark'||(prefs.theme==='system'&&media.matches);const c=color==='white'&&!dark?'#45454c':Object.hasOwn(palette,h.color||'')?palette[color][dark?2:1]:presetAccent(color,dark);return ` style="--habit-color:${c};--habit-ink:${contrastInk(c)};--habit-readable:${readableAccent(c,dark)}"`}
@@ -231,7 +233,7 @@ const categories=()=>state.categories||[];
 function catColor(c){return Object.hasOwn(palette,c?.color||'')?palette[c.color][2]:'var(--accent)'}
 function groupTitle(c,hs,k,flex){const id=(c?.id||'none')+(flex?'|flex':'|day');return `<button class="group-heading" data-collapse="${esc(id)}" aria-expanded="${!collapsed.has(id)}"><span><i class="category-dot" style="background:${catColor(c)}"></i> ${esc(c?.emoji||'')} ${esc(c?.name||t('Без категорії'))}</span><small>${hs.filter(h=>done(h.id,k)).length}/${hs.filter(h=>!neutral(h,k)).length} ${collapsed.has(id)?'›':'⌄'}</small></button>`}
 function groupedToday(hs,k){if(prefs.hideCompleted&&k===today())hs=hs.filter(h=>!done(h.id,k));const daily=hs.filter(h=>!flexible(h,k)),flex=hs.filter(h=>flexible(h,k));return daily.map(h=>habitToday(h,k)).join('')+(flex.length?`<h2>${t('Гнучкі цілі')}</h2>`+flex.map(h=>habitToday(h,k)).join(''):'')}
-function habitsView(){if(filter88&&!categories().some(c=>c.id===filter88)&&filter88!=='-')filter88='';if(!state.habits.length)return `<h2>${t('Звички')}</h2>${tools88([])}${emptyCard('habits')}`;const list=state.habits.filter(h=>{const a=archived(h,today()),p=paused(h,today());return (kindFilter==='all'||(isBreak(h)?'break':'build')===kindFilter)&&(management==='archived'?a:management==='paused'?!a&&p:!a&&!p)&&(!filter88||(h.categoryId||'-')===filter88)&&[h.name,h.goal,category88(h)?.name].join(' ').toLocaleLowerCase().includes(searchText.toLocaleLowerCase())});const hasOther=state.habits.some(h=>archived(h,today())||paused(h,today()));const showSearch=true;return `<h2>${t('Звички')}</h2>${tools88(list)}<div class="kind-filter">${[['all','Усі звички'],['build','Формувати'],['break','Позбутися']].map(([v,l])=>`<button data-kind-filter="${v}" class="${kindFilter===v?'selected-control':''}" aria-pressed="${kindFilter===v}">${t(l)}</button>`).join('')}</div>${showSearch?`<div class="system-search"><input id="habitSearch" placeholder="${t('Пошук звичок')}" value="${esc(searchText)}" aria-label="${t('Пошук звичок')}"></div>`:''}${true?`<div class="system-filter">${[['active','Активні'],['paused','Призупинені'],['archived','Архівовані']].map(([v,l])=>`<button data-management="${v}" class="${management===v?'selected-control':''}">${t(l)}</button>`).join('')}</div>`:''}<div class="manage-list">${list.map(h=>`<div class="card" data-sort-card="${esc(h.id)}"${colorStyle(h)}><div class="row">${device85.drag87==='on'&&list.length>1&&!searchText&&!filter88?`<button class="sort-handle" data-drag="${esc(h.id)}" aria-label="${t('Ручний порядок')}">⠿</button>`:''}<span class="symbol habit-color">${sym(h)}</span><div class="name" style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(h.name)}</b>${tag88(h)}${pins87.has(h.id)?'<small class="badge87">'+ct('Pinned','Закріплено')+'</small>':''}${h.goal&&!sameGoal88(h)?`<p class="muted" style="margin:4px 0">${esc(h.goal)}</p>`:''}<small>${isBreak(h)?t('Позбутися звички')+' · '+t('Серія')+': '+streak(h):scheduleLabel(h)}${rule(h,today()).type!=='check'?` · ${targetInfo(h,today()).target} ${esc(rule(h,today()).type==='time'?(prefs.lang==='en'?'min':'хв'):targetInfo(h,today()).unit)}`:''}</small></div><button class="habit-menu" data-manage="${esc(h.id)}" aria-label="${t('Дії')}">${icon('more')}</button></div></div>`).join('')||`<div class="card muted">${t('Немає результатів')}</div>`}</div>`}
+function habitsView(){if(filter88&&!categories().some(c=>c.id===filter88)&&filter88!=='-')filter88='';if(!state.habits.length)return `<h2>${t('Звички')}</h2>${tools88([])}${emptyCard('habits')}`;const list=state.habits.filter(h=>{const a=archived(h,today()),p=paused(h,today());return (kindFilter==='all'||(isBreak(h)?'break':'build')===kindFilter)&&(management==='archived'?a:management==='paused'?!a&&p:!a&&!p)&&(!filter88||(h.categoryId||'-')===filter88)&&[h.name,h.goal,category88(h)?.name].join(' ').toLocaleLowerCase().includes(searchText.toLocaleLowerCase())});if(pins87.size)list.sort((a,b)=>Number(pins87.has(b.id))-Number(pins87.has(a.id)));const hasOther=state.habits.some(h=>archived(h,today())||paused(h,today()));const showSearch=true;return `<h2>${t('Звички')}</h2>${tools88(list)}<div class="kind-filter">${[['all','Усі звички'],['build','Формувати'],['break','Позбутися']].map(([v,l])=>`<button data-kind-filter="${v}" class="${kindFilter===v?'selected-control':''}" aria-pressed="${kindFilter===v}">${t(l)}</button>`).join('')}</div>${showSearch?`<div class="system-search"><input id="habitSearch" placeholder="${t('Пошук звичок')}" value="${esc(searchText)}" aria-label="${t('Пошук звичок')}"></div>`:''}${true?`<div class="system-filter">${[['active','Активні'],['paused','Призупинені'],['archived','Архівовані']].map(([v,l])=>`<button data-management="${v}" class="${management===v?'selected-control':''}">${t(l)}</button>`).join('')}</div>`:''}<div class="manage-list">${list.map(h=>`<div class="card" data-sort-card="${esc(h.id)}"${colorStyle(h)}><div class="row">${device85.drag87==='on'&&list.length>1&&!searchText&&!filter88?`<button class="sort-handle" data-drag="${esc(h.id)}" aria-label="${t('Ручний порядок')}">⠿</button>`:''}<span class="symbol habit-color">${sym(h)}</span><div class="name" style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(h.name)}</b>${tag88(h)}${pins87.has(h.id)?'<small class="badge87">'+ct('Pinned','Закріплено')+'</small>':''}${h.goal&&!sameGoal88(h)?`<p class="muted" style="margin:4px 0">${esc(h.goal)}</p>`:''}<small>${isBreak(h)?t('Позбутися звички')+' · '+t('Серія')+': '+streak(h):scheduleLabel(h)}${rule(h,today()).type!=='check'?` · ${targetInfo(h,today()).target} ${esc(rule(h,today()).type==='time'?(prefs.lang==='en'?'min':'хв'):targetInfo(h,today()).unit)}`:''}</small></div><button class="habit-menu" data-manage="${esc(h.id)}" aria-label="${t('Дії')}">${icon('more')}</button></div></div>`).join('')||`<div class="card muted">${t('Немає результатів')}</div>`}</div>`}
 
 function firstRecord(h){if(!h)return null;const dates=new Set();for(const [k,ids] of Object.entries(state.logs||{}))if(ids.includes(h.id))dates.add(k);for(const field of ['counts','notes','statuses'])for(const [k,row] of Object.entries(state[field]||{}))if(Object.hasOwn(row,h.id))dates.add(k);return [...dates].sort()[0]||null}
 function changeStart(h,start){const old=h.created;if(start===old)return;const recorded=firstRecord(h),baseRule={...rule(h,old)},baseTarget={...targetInfo(h,old)},baseDays=[...schedule(h,old)];
@@ -259,6 +261,7 @@ function allStreaks812(hs,cache){
     const a=assess81(h,k);
     row[i]=!a?1:a.pending?4:a.ok?3:2
    }
+   const reset97=missed97(h,k);if(reset97){st.current=0;missed=true}
    if(row[i]===1){
     if(isBreak(h)&&planned(h,k)&&!neutral(h,k)){
      gap=true;
@@ -267,10 +270,11 @@ function allStreaks812(hs,cache){
    }else if(row[i]===2){
     total++;recorded=missed=true;st.current=0
    }else if(row[i]===3){
-    n++;total++;recorded=true;st.current++;if(st.current>st.best)st.best=st.current
+    n++;total++;recorded=true;if(reset97)continue;st.current++;if(st.current>st.best)st.best=st.current
    }
   }
   cache.daily.set(k,{n,total,p:total?Math.round(n/total*100):0});
+  if(missed)current=0;
   if(gap){if(k<end)current=0;continue}
   if(!recorded)continue;
   if(missed)current=0;

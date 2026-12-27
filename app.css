@@ -626,7 +626,7 @@ html body :is(#ht83-settings,#ht83-account) header{padding-top:calc(16px + env(s
 .wallPreview84{width:100%;height:145px;object-fit:cover;border-radius:14px}
 body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--dim84),transparent),color-mix(in srgb,var(--bg) var(--dim84),transparent)),var(--photo84)!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important}
 :root[data-card84=line] .habit{border-inline-start:4px solid var(--habit-color,var(--accent))!important}
-:root[data-card84=wash] .habit{background:color-mix(in srgb,var(--habit-color,var(--accent)) 13%,var(--card))!important}
+:root[data-card84=wash] :is(.habit,.break-card){background:color-mix(in srgb,var(--habit-color,var(--accent)) 13%,var(--card))!important}
 :root[data-card84=square] .habit{border-radius:8px!important}
 .personal84 .sample84{background:var(--bg);border-radius:18px;margin:0}
 .sample84>span{font-size:25px}
@@ -965,7 +965,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
  background:var(--lg-chip);box-shadow:inset 0 1px 0 var(--lg-edge)
 }
 :root[data-liquid86][data-card84=line] .habit{border-inline-start-color:var(--habit-color,var(--accent))!important}
-:root[data-liquid86][data-card84=wash] .habit.habit{
+:root[data-liquid86][data-card84=wash] :is(.habit.habit,.card.break-card){
  background:var(--lg-ray),linear-gradient(color-mix(in srgb,var(--habit-color,var(--accent)) 14%,transparent) 0 100%),rgb(var(--lg-base) / var(--lg-fill))!important
 }
 :root[data-liquid86] :is(.nav,.card,dialog) .hint{color:color-mix(in srgb,var(--ink) 80%,transparent)}
@@ -1115,7 +1115,6 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .menu85 [hidden],#profile87[hidden],#empty87[hidden]{display:none!important}
 #empty87{text-align:center;color:var(--muted);padding:20px 0}
 .date87{display:flex;flex-wrap:wrap;min-width:0;justify-content:center;align-items:center;gap:4px 8px}
-.calendar-head .date87 button{font-size:13px;color:var(--accent-readable,var(--ink));padding:5px 10px;min-height:36px;border-radius:18px;font-weight:600}
 
 
 /* No motion while tracking a finger. Animate only the committed destination. */
@@ -1331,7 +1330,7 @@ body.wall84{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--d
 .detail89 .art87{max-height:235px}
 
 /* Compact pull status. Keep localized announcements for screen readers. */
-main.edge-return{transition:transform 320ms cubic-bezier(.2,.78,.25,1)}
+main.edge-return{transition:transform 460ms cubic-bezier(.22,.8,.28,1)}
 body .ht-pull-refresh{
  --signal:#a2a5ab;box-sizing:border-box;width:40px;height:40px;padding:0;gap:0;
  border-radius:50%;background:#202124ed!important;color:var(--signal)!important;
@@ -1345,3 +1344,97 @@ body .ht-pull-refresh{
 body .ht-pull-refresh[data-phase] .ht-pull-icon{color:inherit;filter:drop-shadow(0 0 4px currentColor)}
 .ht-pull-refresh[data-phase=error] svg{display:none}
 .ht-pull-refresh[data-phase=error] .ht-pull-icon::before{content:"×";font:500 25px/19px system-ui}
+
+/* Everyday: compact feedback, no movement of surrounding content. */
+.nav button[data-tab] svg{width:24px;height:24px;flex-shrink:0}
+.nav button[data-tab].active{font-weight:700}
+.nav button[data-tab]:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+@media (max-width:999px),(hover:none),(pointer:coarse){
+ .nav button[data-tab]{font-size:clamp(9px,2.6vw,12px);line-height:1.16;gap:3px;align-content:center}
+ :root:not([data-liquid86]):not([data-carbon86])[data-theme-pack=classic][data-holiday=off] .nav .nav-pill{background:var(--glass-pill);box-shadow:inset 0 1px 2px var(--glass-highlight)}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=full] .nav:not(.nav-dragging) .nav-pill{transition:transform 260ms cubic-bezier(.22,.78,.27,1)}
+ :root[data-motion=full] .nav:not(.nav-dragging) button[data-tab] svg{transition:transform 145ms ease-out}
+ :root[data-motion=full] .nav:not(.nav-dragging) button[data-tab]:active svg{transform:scale(.9)}
+ :root[data-motion=full] .day-block>summary .release-chevron svg{transition:transform 165ms ease-out}
+ :root[data-motion=full] :is(.calendar-head button,.settings-row,.header #add):active{transform:scale(.982)}
+ :root[data-motion=full] .settings-row:active{background-color:color-mix(in srgb,var(--ink) 6%,transparent)}
+ :root[data-motion=full] .feedback90{animation:tap90 210ms ease-out}
+}
+@keyframes tap90{from{transform:scale(.85)}65%{transform:scale(1.04)}to{transform:scale(1)}}
+
+html body :is(#ht83-settings,#ht83-account,#accountPanel) header{
+ background:transparent!important;position:static;justify-content:flex-start;gap:8px;display:flex;align-items:center
+}
+html body :is(#ht83-settings,#ht83-account) header button{order:-1;background:transparent;display:grid;place-items:center;width:44px;height:44px;border:none}
+html body :is(#ht83-settings,#ht83-account) header button svg{width:24px;height:24px}
+html[data-liquid86] body :is(#ht83-settings,#ht83-account,#accountPanel) :is(.sLead,.sList,details,.ht83-device){
+ background:color-mix(in srgb,var(--card) 48%,transparent);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 1px var(--glass-highlight)
+}
+html body :is(#ht83-settings,#ht83-account) .sTile{background:transparent}
+@media(max-width:540px){
+ html body dialog:is(#ht83-settings,#ht83-account){height:100%;padding-top:env(safe-area-inset-top,0px)}
+ html body dialog:is(#ht83-settings,#ht83-account) header{padding-top:10px}
+}
+
+/* Security pages share the settings scrollport, wallpaper and tab bar. */
+main:has(>dialog.securityPage[open]) > :is(#view,#notice,.header){display:none!important}
+html body main > dialog.securityPage[open]:is(#ht83-settings,#ht83-account,#accountPanel){
+ display:block!important;position:static!important;inset:auto!important;
+ width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;
+ overflow:visible!important;margin:0!important;padding:6px 0 0!important;
+ border:0!important;border-radius:0!important;background:transparent!important;color:var(--ink);
+ box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back{
+ width:auto;display:flex;background:transparent!important;box-shadow:none!important;border:0;
+ padding:10px 0;font-size:16px;color:var(--accent-readable,var(--accent));font-weight:600
+}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel)>.settings-back svg{width:19px;height:19px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account,#accountPanel) h1{font-size:32px;margin:6px 0 20px;line-height:1.12;letter-spacing:-1.25px}
+html body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:var(--card);border:1px solid var(--line);border-radius:20px}
+html[data-liquid86] body main dialog.securityPage:is(#ht83-settings,#ht83-account) :is(.sLead,.sList){background:color-mix(in srgb,var(--card) 48%,transparent);border-color:var(--glass-edge);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+
+/* Keep the compact index searchable by the former descriptions. */
+.hub89.menu85 .settings-row[data-settings-section]{min-height:66px;gap:14px;padding:12px 0}
+.hub89.menu85 .settings-row[data-settings-section] .settings-text small{display:none}
+.hub89.menu85 .settings-text b{font-size:16.5px;font-weight:620}
+.hub89.menu85 .settings-icon,.settings-row[data-settings-section=history] .settings-icon{
+ width:40px;height:40px;flex:0 0 40px;border-radius:13px;
+ background:linear-gradient(145deg,#ffffff38,transparent 58%,#0002),var(--section-color);
+ box-shadow:inset 0 1px 1px #fff5,0 3px 8px color-mix(in srgb,var(--section-color) 18%,transparent)
+}
+.hub89.menu85 .settings-icon svg,.settings-row[data-settings-section=history] .settings-icon svg{width:24px;height:24px;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){
+ body .ht-pull-refresh:not(.edge-held){transition:opacity .32s ease,transform .46s cubic-bezier(.22,.8,.28,1),color .17s ease,box-shadow .17s ease}
+ main:is(.edge-held,.edge-return){will-change:transform}
+}
+
+.today-habits h2.heading95{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.today-habits .heading95 .filter95{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 12px;font-size:13px;font-weight:600;letter-spacing:normal;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:color-mix(in srgb,var(--card) 66%,transparent);color:var(--ink);border-radius:24px}
+.today-habits .heading95 .filter95[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 19%,var(--card))}
+@media(prefers-reduced-motion:no-preference){
+ .today-habits :is(.filter95,.break-buttons button,[data-count],[data-toggle]),.day-block>summary{transition:scale 150ms ease-out,opacity 150ms ease-out}
+ .today-habits :is(.filter95,.break-buttons button,[data-count],[data-toggle]):enabled:active{scale:.94}
+ .day-block>summary:active{opacity:.72}
+ .daily-progress-card .ring.progress95 span,.break-card .break-success[aria-pressed=true].feedback95{animation:pulse95 340ms ease-out}
+}
+@keyframes pulse95{0%,100%{scale:1}45%{scale:1.065}}
+
+/* Stable calendar geometry in both modes. */
+.today-overview .calendar-head{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px}
+.today-overview .calendar-head>button{width:44px;min-height:44px;padding-inline:0}
+.today-overview .date87{text-align:center;font-variant-numeric:tabular-nums}
+main>.header h1 button.home96{appearance:none;display:inline-block;vertical-align:baseline;font:inherit;letter-spacing:inherit;text-shadow:inherit;text-align:inherit;color:inherit;padding:0;margin:0;border:0;min-height:44px;background:none!important;box-shadow:none!important;cursor:pointer;border-radius:8px}
+.nav .desktop-brand[role=button]{cursor:pointer}
+.home96:focus-visible,.desktop-brand:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.home96:active,.desktop-brand:active{opacity:.72}
+
+/* Alpha 7: compact confirmation, with a full-height touch target. */
+#undoBanner.undo-banner{width:fit-content;max-width:min(88vw,340px);min-width:0;gap:6px;border-radius:28px;padding:1px 4px 1px 16px;font-size:13px;line-height:1.25;box-shadow:0 3px 14px #0002}
+#undoBanner #undoLabel{min-width:0;overflow-wrap:anywhere}
+#undoBanner #undoButton{background:transparent!important;color:var(--accent-readable,var(--ink));box-shadow:none!important;border:0;min-height:44px;flex:none;padding:0 12px;font-size:14px;font-weight:650;border-radius:22px}
+.quick87 .top87{grid-template-columns:1fr 1.16fr}
+.quick87 .top87 button{min-width:0;overflow-wrap:anywhere}
+.quick87 .top87 svg{width:20px;height:20px}
