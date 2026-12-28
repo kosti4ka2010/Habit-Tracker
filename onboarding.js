@@ -35,30 +35,777 @@ function buildDemoData(endDate=new Date()){
 }
 function loadDemo(){if(hasRecords()||readFailed){alert(t('Демодані можна завантажити лише у порожній застосунок.'));return}if(!confirm(t('Завантажити демодані в порожній застосунок?')))return;const data=importData81(buildDemoData());if(!valid(data)||!writeData(data,prefs))return;clearTransient();tab='today';settingsSection='';render();$('main').scrollTop=0}
 function emptyCard(kind){return `<div class="card empty-state"><div class="empty-icon">${icon(kind==='stats'?'stats':'checklist')}</div><h2>${t(kind==='stats'?'Твоя історія починається тут':'Почни з малого')}</h2><p>${kind==='stats'?ct('Create a habit and check it off in Today to see your progress here.','Створи звичку й відміть її у «Сьогодні», щоб побачити прогрес.'):ct('Enter a name or choose a template. You can change the schedule later.','Введи назву або обери шаблон. Розклад можна змінити пізніше.')}</p><button class="primary" data-create-habit="1">${t('Створити звичку')}</button><button class="settings-action" data-templates="1">${t('Обрати шаблон')}</button></div>`}
-function templates91(){
- const base={type:'check',period:'day',target:1,step:1,unit:''}
- return [...habitTemplates,
- {...base,id:'drink91',name:ct('Drink water','Пити воду'),goal:ct('6 glasses a day','6 склянок на день'),emoji:'💧',color:'blue',type:'count',target:6,unit:ct('glasses','склянок')},
- {...base,id:'stretch91',name:ct('Stretching','Розтяжка'),goal:ct('Stretch for 5 minutes','5 хвилин розтяжки'),emoji:'🧘',color:'green',type:'time',target:5,unit:'min'},
- {...base,id:'rest91',kind:'break',name:ct('Phone-free bedtime','Без телефона перед сном'),goal:ct('Put the phone away before bed','Відкласти телефон перед сном'),emoji:'🌙',color:'purple'}]
+const ideaGroups=[
+ {
+  "color": "green",
+  "names": [
+   "Харчування",
+   "Food",
+   "Stravovanie"
+  ],
+  "path": "M20 3C16 7 4 2 4 13a7 7 0 0 0 7 7C22 20 20 3 20 3ZM3 21 15 9",
+  "items": [
+   {
+    "emoji": "🍎",
+    "part": 0,
+    "names": [
+     "З’їсти свіжий фрукт",
+     "Eat a piece of fresh fruit",
+     "Zjesť čerstvé ovocie"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🥗",
+    "part": 2,
+    "names": [
+     "Додати овочі до обіду",
+     "Add vegetables to lunch",
+     "Pridať zeleninu k obedu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "📒",
+    "part": 3,
+    "names": [
+     "Записати, що їв за день",
+     "Keep a food journal",
+     "Zapísať si dnešné jedlá"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🌿",
+    "part": 0,
+    "names": [
+     "Додати свіжу зелень до страви",
+     "Add fresh herbs to a meal",
+     "Pridať do jedla čerstvé bylinky"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🍲",
+    "part": 0,
+    "names": [
+     "Спробувати новий рецепт",
+     "Try a new recipe",
+     "Vyskúšať nový recept"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🥪",
+    "part": 1,
+    "names": [
+     "Взяти перекус із собою",
+     "Pack a snack",
+     "Pribaliť si desiatu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "💧",
+    "part": 0,
+    "names": [
+     "Пити воду",
+     "Drink water",
+     "Piť vodu"
+    ],
+    "kind": "build",
+    "type": "count",
+    "unit": "g",
+    "target": 6
+   },
+   {
+    "emoji": "☕",
+    "part": 3,
+    "names": [
+     "Вечір без кави",
+     "Skip evening coffee",
+     "Večer bez kávy"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   }
+  ]
+ },
+ {
+  "color": "purple",
+  "names": [
+   "Турбота про себе",
+   "Self-care",
+   "Starostlivosť o seba"
+  ],
+  "path": "M12 21 3.5 12.5C-2 6 6 0 12 6.5 18 0 26 6 20.5 12.5Z",
+  "items": [
+   {
+    "emoji": "🌙",
+    "part": 3,
+    "names": [
+     "Лягти спати до опівночі",
+     "Go to bed before midnight",
+     "Ísť spať pred polnocou"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🪥",
+    "part": 0,
+    "names": [
+     "Почистити зуби",
+     "Brush your teeth",
+     "Umyť si zuby"
+    ],
+    "kind": "build",
+    "type": "count",
+    "unit": "x",
+    "target": 2
+   },
+   {
+    "emoji": "🚶",
+    "part": 3,
+    "names": [
+     "Прогулятися перед сном",
+     "Take a bedtime walk",
+     "Prejsť sa pred spaním"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 15
+   },
+   {
+    "emoji": "🧘",
+    "part": 2,
+    "names": [
+     "Зробити розтяжку",
+     "Stretch",
+     "Ponaťahovať sa"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 5
+   },
+   {
+    "emoji": "🏊",
+    "part": 0,
+    "names": [
+     "Поплавати в басейні",
+     "Swim in the pool",
+     "Plávať v bazéne"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 20
+   },
+   {
+    "emoji": "📝",
+    "part": 3,
+    "names": [
+     "Записати одну приємну мить дня",
+     "Write down one good moment",
+     "Zapísať si pekný okamih dňa"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🌱",
+    "part": 0,
+    "names": [
+     "День без нікотину",
+     "Have a nicotine-free day",
+     "Deň bez nikotínu"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🌬️",
+    "part": 2,
+    "names": [
+     "Зробити паузу для спокійного дихання",
+     "Take a breathing break",
+     "Dať si prestávku na pokojné dýchanie"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 3
+   }
+  ]
+ },
+ {
+  "color": "orange",
+  "names": [
+   "Добрий ранок",
+   "Morning routine",
+   "Dobré ráno"
+  ],
+  "path": "M2 18h20M5 21h14M6 15a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2M1 14h2M21 14h2",
+  "items": [
+   {
+    "emoji": "🛏️",
+    "part": 1,
+    "names": [
+     "Застелити ліжко",
+     "Make the bed",
+     "Ustlať si posteľ"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "💧",
+    "part": 1,
+    "names": [
+     "Випити склянку води",
+     "Drink a glass of water",
+     "Vypiť pohár vody"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "☀️",
+    "part": 1,
+    "names": [
+     "Зробити ранкову зарядку",
+     "Do morning exercises",
+     "Zacvičiť si ráno"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 10
+   },
+   {
+    "emoji": "🪟",
+    "part": 1,
+    "names": [
+     "Провітрити кімнату",
+     "Air out the room",
+     "Vyvetrať izbu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🚿",
+    "part": 1,
+    "names": [
+     "Прийняти душ",
+     "Take a shower",
+     "Dať si sprchu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🍳",
+    "part": 1,
+    "names": [
+     "Приготувати сніданок",
+     "Make breakfast",
+     "Pripraviť raňajky"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "📋",
+    "part": 1,
+    "names": [
+     "Записати три справи на день",
+     "List three priorities for today",
+     "Napísať si tri úlohy na dnes"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "⏰",
+    "part": 1,
+    "names": [
+     "Встати без повтору будильника",
+     "Get up without hitting snooze",
+     "Vstať bez odkladania budíka"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   }
+  ]
+ },
+ {
+  "color": "blue",
+  "names": [
+   "Саморозвиток",
+   "Personal growth",
+   "Osobný rozvoj"
+  ],
+  "path": "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  "items": [
+   {
+    "emoji": "📚",
+    "part": 0,
+    "names": [
+     "Читати книжку",
+     "Read a book",
+     "Čítať knihu"
+    ],
+    "kind": "build",
+    "type": "count",
+    "unit": "p",
+    "target": 10
+   },
+   {
+    "emoji": "🇸🇰",
+    "part": 0,
+    "names": [
+     "Вивчити словацькі слова",
+     "Learn Slovak words",
+     "Naučiť sa slovenské slová"
+    ],
+    "kind": "build",
+    "type": "count",
+    "unit": "w",
+    "target": 10
+   },
+   {
+    "emoji": "🎧",
+    "part": 0,
+    "names": [
+     "Послухати подкаст",
+     "Listen to a podcast",
+     "Vypočuť si podcast"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🎓",
+    "part": 2,
+    "names": [
+     "Попрактикувати англійську",
+     "Practice English",
+     "Precvičiť si angličtinu"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 15
+   },
+   {
+    "emoji": "💻",
+    "part": 2,
+    "names": [
+     "Попрактикувати програмування",
+     "Practice coding",
+     "Precvičiť si programovanie"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 25
+   },
+   {
+    "emoji": "🎨",
+    "part": 0,
+    "names": [
+     "Помалювати",
+     "Draw a sketch",
+     "Kresliť"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 15
+   },
+   {
+    "emoji": "♟️",
+    "part": 0,
+    "names": [
+     "Розв’язати шахову задачу",
+     "Solve a chess puzzle",
+     "Vyriešiť šachovú úlohu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🧩",
+    "part": 2,
+    "names": [
+     "Пройти урок онлайн-курсу",
+     "Complete an online lesson",
+     "Dokončiť online lekciu"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   }
+  ]
+ },
+ {
+  "color": "red",
+  "names": [
+   "Родина й друзі",
+   "Family & friends",
+   "Rodina a priatelia"
+  ],
+  "path": "M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21a8 7 0 0 1 16 0M18 5a4 4 0 0 1 0 7M19 15q4 1 4 6",
+  "items": [
+   {
+    "emoji": "☎️",
+    "part": 3,
+    "names": [
+     "Зателефонувати рідним",
+     "Call family",
+     "Zavolať rodine"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "💬",
+    "part": 0,
+    "names": [
+     "Написати другу",
+     "Message a friend",
+     "Napísať kamarátovi"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🥞",
+    "part": 1,
+    "names": [
+     "Приготувати сніданок разом",
+     "Make breakfast together",
+     "Pripraviť spolu raňajky"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🤝",
+    "part": 0,
+    "names": [
+     "Допомогти з хатніми справами",
+     "Help with chores",
+     "Pomôcť v domácnosti"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🏸",
+    "part": 2,
+    "names": [
+     "Пограти разом на вулиці",
+     "Play outside together",
+     "Zahrať sa spolu vonku"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 20
+   },
+   {
+    "emoji": "💛",
+    "part": 3,
+    "names": [
+     "Поділитися найкращою миттю дня",
+     "Share the best part of the day",
+     "Podeliť sa o najkrajší zážitok dňa"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🎲",
+    "part": 3,
+    "names": [
+     "Зіграти в настільну гру",
+     "Play a board game",
+     "Zahrať si spoločenskú hru"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🐾",
+    "part": 0,
+    "names": [
+     "Вигуляти собаку",
+     "Walk the dog",
+     "Vyvenčiť psa"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 15
+   }
+  ]
+ },
+ {
+  "color": "cyan",
+  "names": [
+   "Цифрові звички",
+   "Digital habits",
+   "Digitálne návyky"
+  ],
+  "path": "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4",
+  "items": [
+   {
+    "emoji": "📵",
+    "part": 3,
+    "names": [
+     "Година без телефона перед сном",
+     "No phone for an hour before bed",
+     "Hodina bez telefónu pred spaním"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "📱",
+    "part": 1,
+    "names": [
+     "Ранок без соцмереж",
+     "Skip social media in the morning",
+     "Ráno bez sociálnych sietí"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🍽️",
+    "part": 0,
+    "names": [
+     "Їсти без екранів",
+     "Have a screen-free meal",
+     "Jesť bez obrazovky"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🔕",
+    "part": 2,
+    "names": [
+     "Вимкнути сповіщення на час навчання",
+     "Mute notifications while studying",
+     "Stíšiť upozornenia počas učenia"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "📖",
+    "part": 2,
+    "names": [
+     "Попрацювати без відволікань",
+     "Work without distractions",
+     "Pracovať bez vyrušení"
+    ],
+    "kind": "build",
+    "type": "time",
+    "unit": "m",
+    "target": 25
+   },
+   {
+    "emoji": "🌀",
+    "part": 0,
+    "names": [
+     "День без безцільного гортання",
+     "Avoid mindless scrolling",
+     "Deň bez bezcieľneho prezerania príspevkov"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🔌",
+    "part": 3,
+    "names": [
+     "Залишити телефон заряджатися подалі від ліжка",
+     "Charge the phone away from bed",
+     "Nabíjať telefón ďalej od postele"
+    ],
+    "kind": "build",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   },
+   {
+    "emoji": "🎬",
+    "part": 3,
+    "names": [
+     "Вечір без коротких відео",
+     "Skip short videos tonight",
+     "Večer bez krátkych videí"
+    ],
+    "kind": "break",
+    "type": "check",
+    "unit": "",
+    "target": 1
+   }
+  ]
+ }
+]
+function ideaLibrary(){
+ const units={m:['хв','min','min'],w:['слів','words','slov'],p:['сторінок','pages','strán'],g:['склянок','glasses','pohárov'],x:['рази','times','razy']}
+ return ideaGroups.map((group,i)=>({
+  ...group,title:rcText(...group.names),
+  items:group.items.map((item,j)=>{
+   const unit=item.unit?rcText(...units[item.unit]):''
+   const name=rcText(...item.names)
+   const goal=unit?item.target+' '+unit:''
+   const hint=goal||(item.kind==='break'?ct('Break a habit','Позбутися звички'):rcText('Щодня','Daily','Denne'))
+   return {...item,id:'idea-'+i+'-'+j,color:group.color,name,goal,unit,
+    hint:hint+(item.part?' · '+scheduleUI.names()[item.part]:'')}
+  })
+ }))
 }
 function showTemplates(){
- const search=ct('Search templates','Пошук шаблонів')
- openSystem(`<h2>${t('Обрати шаблон')}</h2><input id="search91" type="search" aria-label="${search}" placeholder="${search}"><div class="pager91">${[ct('All','Усі'),ct('Build','Формувати'),ct('Break','Позбутися')].map((v,i)=>`<button data-kind91="${['all','build','break'][i]}" aria-pressed="${!i}">${v}</button>`).join('')}</div><div class="template-list">${templates91().map(m=>`<button data-template="${m.id}" data-group91="${m.kind||'build'}"><span class="template-emoji">${m.emoji}</span><span><b>${t(m.name)}</b><small>${t(m.goal)}</small></span>${icon('chevron')}</button>`).join('')}</div><p id="empty91" hidden>${ct('No matches','Нічого не знайдено')}</p><button class="settings-action" data-close-system="1">${t('Скасувати')}</button>`)
- let group='all'
- const input=$('#search91'),filters=document.querySelectorAll('[data-kind91]')
- function filter(){
-  let found=false
-  for(const b of document.querySelectorAll('[data-group91]')){
-   b.hidden=!(group==='all'||group===b.dataset.group91)||!b.textContent.toLowerCase().includes(input.value.trim().toLowerCase())
-   if(!b.hidden)found=true
-  }
-  $('#empty91').hidden=found
+ const groups=ideaLibrary(),L=rcText,search=ct('Search templates','Пошук шаблонів')
+ const examples=[
+  L('Фрукти, вода, нові рецепти','Fruit, water, new recipes','Ovocie, voda, nové recepty'),
+  L('Сон, прогулянки, відпочинок','Sleep, walks, rest','Spánok, prechádzky, oddych'),
+  L('Зарядка, сніданок, плани','Exercise, breakfast, planning','Rozcvička, raňajky, plány'),
+  L('Книжки, мови, творчість','Books, languages, creativity','Knihy, jazyky, tvorivosť'),
+  L('Розмови, ігри, час разом','Conversations, games, time together','Rozhovory, hry, spoločný čas'),
+  L('Телефон, соцмережі, увага','Phone, social media, focus','Telefón, siete, sústredenie')]
+ let topic=null,kind=$('#editor').open&&editorKind==='break'?'break':'all',previous=kind
+ openSystem(`<div class="ideas"><div class="ideaHead"><button type="button" id="ideaBack" aria-label="${L('До добірок','Back to collections','Späť na skupiny')}" hidden>${icon('chevron')}</button><h2 tabindex="-1" id="ideaTitle">${t('Обрати шаблон')}</h2><button data-close-system="1" aria-label="${ct('Close','Закрити')}">×</button></div>
+ <input id="search91" type="search" aria-label="${search}" placeholder="${search}" autocomplete="off">
+ <div class="pager91">${[ct('All','Усі'),ct('Build','Формувати'),ct('Break','Позбутися')].map((v,i)=>`<button data-kind91="${['all','build','break'][i]}">${v}</button>`).join('')}</div>
+ <div id="ideasList"></div></div>`)
+ const box=$('#systemDialog'),input=$('#search91'),list=$('#ideasList'),back=$('#ideaBack'),title=$('#ideaTitle')
+ const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f’']/g,'').toLowerCase()
+ function draw(){
+  const q=fold(input.value.trim())
+  back.hidden=topic===null
+  title.textContent=topic===null?t('Обрати шаблон'):groups[topic].title
+  for(const b of box.querySelectorAll('[data-kind91]'))b.setAttribute('aria-pressed',String(kind===b.dataset.kind91))
+  const browse=topic===null&&!q&&kind==='all'
+  list.innerHTML=browse?groups.map((g,i)=>`<button data-collection="${i}"><span class="ideaBadge" style="--tone:${palette[g.color][document.documentElement.dataset.resolvedTheme==='dark'?2:1]}"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${g.path}"/></svg></span><span><b>${g.title}</b><small>${examples[i]}</small></span>${icon('chevron')}</button>`).join(''):
+   groups.flatMap((g,i)=>topic!==null&&topic!==i?[]:g.items.filter(m=>(kind==='all'||kind===m.kind)&&fold([...m.names,...g.names,m.hint,m.emoji].join(' ')).includes(q)).map(m=>`<button data-template="${m.id}"><span class="ideaEmoji" aria-hidden="true">${m.emoji}</span><span><b>${esc(m.name)}</b><small>${esc(m.hint)}</small></span>${icon('chevron')}</button>`)).join('')
+  if(!list.children.length)list.innerHTML=`<p role="status">${ct('No matches','Нічого не знайдено')}</p><button data-clear-ideas="1">${L('Показати всі','Show all','Zobraziť všetky')}</button>`
  }
- input.oninput=filter
- for(const b of filters)b.onclick=()=>{group=b.dataset.kind91;for(const x of filters)x.setAttribute('aria-pressed',String(b===x));filter()}
+ function navigate(){
+  input.value='';draw();box.scrollTop=0;title.focus({preventScroll:true})
+ }
+ back.onclick=()=>{const i=topic;topic=null;kind=previous;navigate();list.querySelector('[data-collection="'+i+'"]')?.focus({preventScroll:true})}
+ list.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.dataset.collection!==undefined){previous=kind;topic=Number(b.dataset.collection);navigate()}
+  if(b.dataset.clearIdeas){kind='all';navigate()}
+ }
+ input.oninput=e=>{e.stopPropagation();draw()}
+ input.onchange=e=>e.stopPropagation()
+ for(const b of box.querySelectorAll('[data-kind91]'))b.onclick=()=>{kind=b.dataset.kind91;draw()}
+ draw();title.focus({preventScroll:true})
 }
-function chooseTemplate(id){const m=templates91().find(x=>x.id===id);if(!m)return;closeSystem();if($('#editor').open)$('#editor').close();edit();editorKind=m.kind||'build';$('#name').value=t(m.name);$('#goal').value=t(m.goal);$('#trackingType').value=m.type;$('#goalPeriod').value=m.period;updatePeriodEditor();updateCounterEditor();$('#dailyTarget').value=m.target;$('#unit').value=m.type==='time'?t('хвилин'):prefs.lang==='sk'?slovak93(m.unit):m.unit;$('#counterStep').value=m.step;$('#habitColor').value=m.color;editorIconMode='emoji';$('#emojiInput').value=m.emoji;iconEditor();renderKindEditor()}
+function chooseTemplate(id){
+ const m=ideaLibrary().flatMap(g=>g.items).find(x=>x.id===id)
+ if(!m)return
+ if($('#editor').open&&($('#name').value.trim()||$('#goal').value.trim())&&!confirm(rcText('Замінити чернетку цим шаблоном?','Replace this draft with the template?','Nahradiť koncept touto šablónou?')))return
+ closeSystem()
+ if($('#editor').open)$('#editor').close()
+ edit()
+ editorKind=m.kind
+ $('#name').value=m.name;$('#goal').value=''
+ $('#trackingType').value=m.type;$('#goalPeriod').value='day'
+ $('#dailyTarget').value=m.target;$('#unit').value=m.type==='time'?t('хвилин'):m.unit
+ $('#counterStep').value=m.target>=10&&m.target%5===0?5:1
+ $('#habitColor').value=m.color;editorIconMode='emoji';$('#emojiInput').value=m.emoji
+ iconEditor();renderKindEditor()
+ $('#options89').open=m.type!=='check'
+ const label=document.createElement('label')
+ label.id='ideaSchedule';label.htmlFor='ideaPart'
+ label.textContent=rcText('Час дня','Time of day','Časť dňa')
+ const select=document.createElement('select');select.id='ideaPart'
+ scheduleUI.names().forEach((name,i)=>select.add(new Option(name,String(i))))
+ select.value=String(m.part);label.append(select);$('#name').after(label)
+ $('#editor').dataset.dirty87='1'
+}
+
 function startOnboarding(replay){
  if(onboarding)return
  onboarding={step:0,replay,theme:prefs.theme,accent:prefs.accent,done:false}
