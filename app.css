@@ -1611,3 +1611,32 @@ html body dialog#accountPanel .toolsRC details+details{border-top:1px solid var(
 #editor #ideaSchedule{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #editor #ideaPart{width:auto;max-width:64%;margin:0}
 @media(prefers-reduced-motion:no-preference){#ideasList button{animation:riseRC .18s ease-out}}
+
+/* Beta: retain the native scroll container and hide only decorative drag layers. */
+html body main dialog.securityPage[open]{overscroll-behavior:auto;touch-action:pan-y;overflow-wrap:anywhere}
+.manage-list [data-sort-card].dragging,.manage-list [data-sort-card].dragging *{pointer-events:none!important}
+.manage-list [data-sort-card].dragging{position:relative;z-index:8;opacity:.94;box-shadow:0 12px 28px #0003;transition:none!important;transform:none!important}
+.manage-list .target87{outline:0;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+html body .tools88 button[data-bulk88]:only-child{justify-self:end;display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;background:transparent!important;color:var(--ink);font-size:13px;font-weight:500;opacity:.73;border:none;box-shadow:none;padding:6px 9px}
+.tools88 [data-bulk88]::before{content:"";width:13px;height:13px;border:1.6px solid currentColor;border-radius:4px;box-shadow:-3px 3px 0 -1px var(--bg),-4px 4px 0 -1px currentColor}
+.tools88 [data-bulk88]:hover{opacity:1}
+.gitBeta{display:flex;gap:12px;align-items:center;color:var(--ink);font-weight:600;text-decoration:none}
+.gitBeta span{margin-left:auto;opacity:.65}
+.authorRC>*{white-space:pre-wrap;overflow-wrap:anywhere}
+#teamForm select,#editAuthor textarea,#launchStyle{width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--card);padding:10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
+#editAuthor textarea{resize:vertical;font-size:16px}
+.launchOrbit{display:none}
+#launchSplash.orbitLaunch{--motion-launch:1780ms}
+#launchSplash.orbitLaunch.launch-running .launchOrbit{display:block;position:absolute;top:calc(50% - 18px);left:50%;color:var(--accent)}
+.launchOrbit i{position:absolute;inset:-3px;width:6px;height:6px;border-radius:50%;background:currentColor;animation:orbitBeta 980ms cubic-bezier(.24,.74,.24,1) calc(var(--i)*24ms) both}
+#launchSplash.launch-running.orbitLaunch svg{animation:markBeta 1.18s cubic-bezier(.2,.7,.25,1) both;filter:drop-shadow(0 5px 14px color-mix(in srgb,var(--accent) 20%,transparent))}
+#launchSplash.launch-running.orbitLaunch .splash-check{animation:splash-draw .42s ease-out .48s both}
+#launchSplash.launch-running.orbitLaunch .splash-word{animation:betaTitle .56s ease-out .44s both}
+@keyframes orbitBeta{
+ 0%{opacity:0;transform:rotate(calc(var(--i)*30deg - 80deg)) translateY(-14px) scale(.25)}
+ 42%{opacity:.85;transform:rotate(calc(var(--i)*30deg)) translateY(-56px)}
+ 100%{opacity:0;transform:rotate(calc(var(--i)*30deg + 55deg)) translateY(-32px) scale(.4)}
+}
+@keyframes markBeta{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes betaTitle{from{opacity:0;transform:translateY(7px);letter-spacing:2px}to{opacity:1;transform:none;letter-spacing:0}}
+

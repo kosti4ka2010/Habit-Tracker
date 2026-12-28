@@ -242,7 +242,7 @@ const htPrivacy83=(()=>{
  const supported=()=>!!globalThis.crypto?.subtle;
  function mask(on){document.documentElement.toggleAttribute('data-ht83-mask',on);if(on)for(const el of document.querySelectorAll('input[type=password]'))if(!el.closest('#ht83-lock'))el.value=''}
  function lock(){if(!cfg||locked)return;locked=true;clearTimeout(timer);mask(true);if(settingsBox?.open)settingsBox.close();drawLock(false)}
- function unlock(){locked=false;lockBox?.close();lockBox?.remove();lockBox=null;mask(false);last=Date.now();schedule();render()}
+ function unlock(){locked=false;lockBox?.close();lockBox?.remove();lockBox=null;mask(false);last=Date.now();schedule();render();if(launchPending){launchPending=false;runLaunchAnimation()}}
  function schedule(){clearTimeout(timer);if(!cfg||cfg.invalid||locked||cfg.minutes<=0)return;timer=setTimeout(lock,Math.max(0,last+cfg.minutes*60000-Date.now()))}
  function activity(e){if(!e.isTrusted||locked||document.hidden)return;last=Date.now();schedule()}
  function field(label,name,kind){const pin=kind==='pin4'||kind==='pin6';return `<label>${label}<input name="${name}" type="password" required autocomplete="off" spellcheck="false" autocapitalize="none" ${pin?`inputmode="numeric" maxlength="${kind==='pin4'?4:6}"`: 'maxlength="128"'}></label>`}
@@ -569,7 +569,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v1.0.0 RC 2</span>'
+ foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v1.0.0 Beta 1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return
@@ -651,7 +651,7 @@ migratePins87();
 calendarMode=device85.calendar;
 htPrivacy83.init();
 htAccount83.init();
-apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else runLaunchAnimation();
+apply();render();bindNavDrag();bindCloudPullRefresh();if(firstVisit())startOnboarding(false);else if(document.getElementById('ht83-lock')?.open)launchPending=true;else runLaunchAnimation();
 // The shell is ready without waiting for account or service worker requests.
 document.documentElement.removeAttribute('data-starting');
 if('serviceWorker'in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update().catch(err=>{if(!r.active&&!navigator.serviceWorker.controller)throw err})).catch(()=>{if(!navigator.serviceWorker.controller)$('#notice').textContent=t('Офлайн-режим недоступний.')})}

@@ -79,7 +79,7 @@ function cloudSwitch(id){if(id&&!/^[0-9a-f-]{36}$/.test(id))throw Error('Invalid
 function cloudLocalPrefs(p){return normalizePrefs({...p,...Object.fromEntries(cloudDevicePrefs.map(k=>[k,prefs[k]]))})}
 async function cloudOpenAccount(user){
  if(!user||!(/^[0-9a-f-]{36}$/.test(user.id)))throw Error('Invalid account');
- if(activeCloudProfile===user.id){cloud.user=user;await cloudSync();return}
+ if(activeCloudProfile===user.id){cloud.user=user;checkStaff();await cloudSync();return}
  if(activeCloudProfile)throw Error('Switch to local mode first');
  const remote=await cloudCall('sync');
  if(!cloudProfileExists(user.id)){
@@ -230,7 +230,7 @@ function cloudCheck(){
  if(generation!==authGeneration||prior!==(cloud.user?.id||null)||cloud.busy)return false;
  const before=cloud.user;
  const modeChanged=cloud.mode!==r.mode;
- cloud.mode=r.mode;cloud.sitekey=r.sitekey;cloud.user=r.user;showNotices(r);
+ cloud.mode=r.mode;cloud.sitekey=r.sitekey;cloud.user=r.user;checkStaff();showNotices(r);
  if(modeChanged&&!r.user&&tab==='settings'&&settingsSection==='account'){if(!r.mode)cloud.formMode='login';cloudRerender()}
  if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else if(!document.querySelector('#ht-cloud-form [name=display_name]'))cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){retry92(e);cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
 
@@ -307,7 +307,7 @@ function cloudOwnerView(){
  if(ui.page==='users'){
    const u=d.users.find(x=>x.id===ui.selected);
    const blocked=x=>x.blocked>Date.now()/1000;
-   const badge=x=>x.role==='owner'?t('Owner','Власник'):blocked(x)?t('Suspended','Заблоковано'):t('User','Користувач');
+   const badge=x=>x.role==='owner'?t('Owner','Власник'):x.manager?rcText('Менеджер','Manager','Správca'):blocked(x)?t('Suspended','Заблоковано'):t('User','Користувач');
    if(u)return wrap(button('back',t('‹ Users','‹ Користувачі'))+card(esc(u.display_name),`<p>@${esc(u.username)} · ${badge(u)}</p>
      ${pair(t('Registered','Реєстрація'),dashTime(u.created_at))}${pair(t('Last active','Остання активність'),dashTime(u.seen))}
      ${pair(t('Revision','Ревізія'),u.sync_revision??'—')}
@@ -317,6 +317,7 @@ function cloudOwnerView(){
      ${u.invitation?pair(t('Invitation','Запрошення'),u.invitation):''}
      ${pair(t('Email · unverified','Пошта · не підтверджено'),u.email||'—')}
      ${u.role!=='user'?'':`
+     ${managerButton(u)}
      ${blocked(u)?pair(t('Until','До'),dashTime(u.blocked))+action('unblock',t('Unblock','Розблокувати')):
        `<label>${t('Suspension','Строк блокування')}${select('period',{1:t('1 day','1 день'),7:t('7 days','7 днів'),30:t('30 days','30 днів'),0:t('Indefinite','Безстроково')},1)}</label>${action('suspend',t('Suspend account','Заблокувати акаунт'))}`}
      ${u.paused?action('resume',t('Resume sync','Відновити синхронізацію')):action('pause',t('Pause sync','Призупинити синхронізацію'))}
