@@ -135,7 +135,7 @@ async function restoreBase86(){
   if(!validCloudSnapshot(r.snapshot)||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('invalid_snapshot');
   const packed=await encodeBase86(activeCloudProfile,r.revision,r.snapshot);
   if(!current86()||!htEqual(local,snapshotNow()))return;
-  if(!confirm(ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
+  if(!confirm(prefs.lang==='sk'?'Nahradiť údaje v zariadení návykmi z cloudu ('+r.snapshot.data.habits.length+')? Nesynchronizované zmeny sa prepíšu. Miestna záloha zostane zachovaná.':ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
   if(!await cloudSaveSnapshot(r.snapshot))throw Error('storage86');
   if(!writeBase86(packed))return;
   cloud.missing86=false;cloud.conflict=null;cloud.storageIssue=false;
@@ -256,7 +256,7 @@ async function cloudOwnerLoad(offset=0){
 }
 async function cloudOwnerRevoke(username){
  if(!cloudIsOwner()||ownerPanel.busy||!ownerPanel.data?.users.some(u=>u.username===username&&u.role==='user'))return;
- if(!confirm(ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
+ if(!confirm(prefs.lang==='sk'?'Odhlásiť @'+username+' zo všetkých online relácií? Účet a návyky ostanú zachované.':ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
  const id=cloud.user.id;ownerPanel.busy=true;ownerPanel.error='';ownerRender();let ok=false;
  try{await cloudCall('admin',{action:'revoke_sessions',username});ok=cloudIsOwner()&&cloud.user.id===id;}
  catch(e){ownerPanel.error=cloudError(e)}finally{ownerPanel.busy=false;ownerRender()}
@@ -757,7 +757,7 @@ async function accountPanel(mode,uid){
   const box=document.createElement('dialog');
   box.id='accountPanel';box.setAttribute('aria-labelledby','apTitle');
   const title=mode==='password90'?t('Change password','Змінити пароль'):forgot?t('Reset password','Відновити пароль'):deleting?t('Delete user','Видалити користувача'):t('Manage account','Керування акаунтом');
-  box.innerHTML=`<header><h2 id="apTitle">${title}</h2><button aria-label="${t('Close','Закрити')}" data-act="close">×</button></header>
+  box.innerHTML=`<header><h2 id="apTitle">${title}</h2><button aria-label="${t('Close','Закрити')}" data-act="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
     <p role="status" aria-live="polite"></p><section></section>`;
   const area=box.querySelector('section'),status=box.querySelector('p');
   let busy=false,info;
@@ -772,7 +772,10 @@ async function accountPanel(mode,uid){
   const login=()=>field(t('Username','Логін'),'username','text','autocomplete="username" autocapitalize="off" maxlength="32"');
   const next=()=>field(t('New password (8–128 characters)','Новий пароль (8–128 символів)'),'next','password','autocomplete="new-password" minlength="8" maxlength="128"')+
     field(t('Repeat password','Повтори пароль'),'repeat','password','autocomplete="new-password" minlength="8" maxlength="128"');
-  const group=(label,content)=>`<details><summary>${label}</summary>${content}</details>`;
+  const group=(kind,label,content)=>{
+    const shapes={code:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',password:'M4 10h16v11H4zM7 10V7a5 5 0 0 1 10 0v3M12 14v3',sessions:'M3 4h18v13H3zM12 17v3M8 20h8'}
+    return `<details name="account-tools"><summary><span class="toolRC ${kind}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="${shapes[kind]}"/></svg></span><span>${label}</span>${icon('chevron')}</summary><div class="toolBodyRC">${content}</div></details>`
+  };
   const call=(action,data={})=>cloudCall('auth',{...data,account,action:'account_'+action});
   const note=message=>{status.textContent=message;box.scrollTop=0};
   const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
@@ -798,11 +801,11 @@ async function accountPanel(mode,uid){
     if(mode==='password90'){area.innerHTML='<p>'+t('Changing your password ends other sessions and removes your passkey and backup code.','Зміна пароля завершить інші сеанси й видалить ключ доступу та резервний код.')+'</p>'+form('password',password()+next(),t('Change password','Змінити пароль'));return}
     area.innerHTML=`<div class="editor84">${profile84()}</div>`+
       form('profile',field(t('Display name','Ім’я'),'name','text','maxlength="60" value="'+esc(info.user.display_name)+'"'),t('Save name','Зберегти ім’я'))+
-      group(t('Backup code','Резервний код')+(info.backup?' ✓':''),`<p>${t('A new code replaces the old one. Save it outside the app.','Новий код замінить попередній. Збережи його поза застосунком.')}</p>`+
+      `<div class="toolsRC">`+group('code',t('Backup code' ,'Резервний код')+(info.backup?' ✓':''),`<p>${t('A new code replaces the old one. Save it outside the app.','Новий код замінить попередній. Збережи його поза застосунком.')}</p>`+
         form('backup',password(),t('Generate code','Створити код')))+
-      group(t('Change password','Змінити пароль'),`<p>${t('Ends all other sessions and invalidates your backup code.','Завершить усі інші сесії та анулює резервний код.')}</p>`+
+      group('password',t('Change password','Змінити пароль'),`<p>${t('Changing your password ends other sessions and removes your passkey and backup code.','Зміна пароля завершить інші сеанси й видалить ключ доступу та резервний код.')}</p>`+
         form('password',password()+next(),t('Change password','Змінити пароль')))+
-      group(t('Sessions','Сесії')+' · '+info.sessions.length,sessions+(info.sessions.length>1?btn('others',t('Sign out all others','Завершити всі інші сесії')):''));
+      group('sessions',t('Sessions','Сесії')+' · '+info.sessions.length,sessions+(info.sessions.length>1?btn('others',t('Sign out all others','Завершити всі інші сесії')):''))+'</div>';
   }
   function profile84(){return identity84({...info.user,id:account})+(activeCloudProfile===account?photoControls84('avatar84'):`<small>${t('Open your cloud profile to edit its photo.','Відкрий хмарний профіль, щоб змінити його фото.')}</small>`)}
   box.addEventListener('profilephoto',()=>{const el=area.querySelector('.editor84');if(el&&info&&cloud.user?.id===account)el.innerHTML=profile84()})
@@ -962,7 +965,7 @@ async function wipeAccount81(){
  if(!current()||!navigator.onLine)return warn('Connect and sign in to this account first.','Підключись до інтернету й увійди в цей акаунт.');
  if(cloud.busy||cloud.paused||readFailed)return warn('Wait for sync or reload the app first.','Дочекайся синхронізації або перезавантаж застосунок.');
  const name='@'+cloud.user.username;
- const answer=prompt(ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
+ const answer=prompt(prefs.lang==='sk'?'Vymazať všetky údaje používateľa '+name+' v cloude a na synchronizovaných zariadeniach? Neuložené zmeny sa stratia. Je to nezvratné. Účet zostane aktívny. Potvrď zadaním mena '+name+'.':ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
  if(answer===null)return;
  if(answer.trim()!==name)return warn('Username mismatch. Cancelled.','Логін не збігається. Дію скасовано.');
  if(!current()||cloud.busy||cloud.paused)return;

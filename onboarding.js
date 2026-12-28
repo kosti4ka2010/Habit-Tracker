@@ -59,15 +59,92 @@ function showTemplates(){
  for(const b of filters)b.onclick=()=>{group=b.dataset.kind91;for(const x of filters)x.setAttribute('aria-pressed',String(b===x));filter()}
 }
 function chooseTemplate(id){const m=templates91().find(x=>x.id===id);if(!m)return;closeSystem();if($('#editor').open)$('#editor').close();edit();editorKind=m.kind||'build';$('#name').value=t(m.name);$('#goal').value=t(m.goal);$('#trackingType').value=m.type;$('#goalPeriod').value=m.period;updatePeriodEditor();updateCounterEditor();$('#dailyTarget').value=m.target;$('#unit').value=m.type==='time'?t('хвилин'):prefs.lang==='sk'?slovak93(m.unit):m.unit;$('#counterStep').value=m.step;$('#habitColor').value=m.color;editorIconMode='emoji';$('#emojiInput').value=m.emoji;iconEditor();renderKindEditor()}
-// The welcome flow follows the approved five-screen concept; the light artwork stays
-// consistent while appearance preferences are staged until the final screen.
-function startOnboarding(replay){if(onboarding)return;onboarding={step:0,replay,theme:prefs.theme,displayTheme:'system',accent:prefs.accent,paletteStyle:prefs.paletteStyle,themePack:prefs.themePack,customAccent:prefs.customAccent,themeChanged:false,accentChanged:false,paletteChanged:false,packChanged:false,backup:null};const box=document.createElement('div');box.id='onboarding';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Habit Tracker — Onboarding');document.body.append(box);$('main').inert=true;$('.nav').inert=true;document.documentElement.classList.add('onboarding-open');box.addEventListener('click',onboardingClick);box.addEventListener('change',onboardingChange);renderOnboarding()}
-function obMark(square=false){return `<div class="ob-mark ${square?'ob-square':''}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M30 50l13 13 29-30" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`}
-function obChoice(value,title,desc,ico,sel){return `<button class="ob-choice ${sel?'chosen':''}" data-ob-theme="${value}" aria-pressed="${sel}"><span class="ob-choice-icon">${ico}</span><span><b>${t(title)}</b><small>${t(desc)}</small></span><i class="ob-radio">${sel?'✓':''}</i></button>`}
-function renderOnboarding(){const o=onboarding,el=$('#onboarding');if(!o||!el)return;const obDark=o.displayTheme==='dark'||(o.displayTheme==='system'&&media.matches);el.dataset.obMode=obDark?'dark':'light';document.querySelector('meta[name=theme-color]').content=obDark?'#000000':'#ffffff';const step=o.step,changed=el.dataset.step!==String(step);el.dataset.step=String(step);const arrow='<span aria-hidden="true">→</span>',check='<span aria-hidden="true">✓</span>';let body='',foot='';if(step===0){body=`<div class="ob-hero">${obMark()}<h1>Habit Tracker</h1><p>${t('Створюй кращі звички, день за днем.')}</p><button type="button" class="try89" data-try89 aria-pressed="false">${ct('○  Try checking off a habit','○  Спробуй відмітити звичку')}</button>${languages93()}</div>`;foot=`<button class="ob-next" data-ob-next>${t('Почати')}${arrow}</button><button class="ob-skip" data-ob-skip>${t('Пропустити')}</button>`}else if(step===1){body=`<div class="ob-copy"><h1>${t('Налаштуй під себе')}</h1><p>${t('Обери вигляд Habit Tracker на своєму пристрої.')}</p></div><div class="ob-choices">${obChoice('light','Світла','Світло та чисто','☼',o.theme==='light')}${obChoice('dark','Темна','Комфортно для очей','☾',o.theme==='dark')}${obChoice('system','Системна','Як на твоєму пристрої','▯',o.theme==='system')}</div><div class="ob-extra"><label>${t('Пакети тем')}</label><div class="ob-pack-grid">${themePacks.map(p=>`<button class="${o.themePack===p.id?'chosen':''}" data-ob-pack="${p.id}" aria-pressed="${o.themePack===p.id}">${esc(t(p.label))}</button>`).join('')}</div></div>`}else if(step===2){const ids=['white','red','orange','yellow','green','cyan','blue','purple','multi'];body=`<div class="ob-copy"><h1>${t('Обери акцентний колір')}</h1><p>${t('Додай кольору. Змінити його можна будь-коли.')}</p></div><div class="ob-pack-grid ob-tone">${['classic','vivid','pastel'].map(p=>`<button data-ob-tone="${p}" class="${o.paletteStyle===p?'chosen':''}" aria-pressed="${o.paletteStyle===p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')}</div><div class="ob-palette">${ids.map(id=>{const name=id==='multi'?t('Багатоколірний'):t(palette[id][0]),color=id==='multi'?`conic-gradient(${['red','orange','yellow','green','cyan','blue','purple','red'].map(k=>obColor(k,o.paletteStyle)).join(',')})`:obColor(id,o.paletteStyle);return `<button class="ob-swatch ${o.accent===id?'chosen':''}" style="--swatch:${color}" data-ob-accent="${id}" aria-label="${esc(name)}" aria-pressed="${o.accent===id}" title="${esc(name)}">${o.accent===id?'<i>✓</i>':''}</button>`}).join('')}</div><label class="ob-custom">${t('Власний колір')}<input id="obCustom" type="color" value="${o.customAccent}" aria-label="${t('Вибір кольору')}"></label>`}else if(step===3){body=`<div class="ob-copy"><h1>${t('Почни з нуля або імпортуй')}</h1></div><div class="ob-choices"><button class="ob-choice ${!o.backup?'chosen':''}" data-ob-fresh><span class="ob-choice-icon ob-tile">+</span><span><b>${t(o.replay?'Зберегти поточні дані':'Почати з нуля')}</b><small>${t(o.replay?'Твої звички залишаться без змін.':'Почни з чистого аркуша та створи свої звички.')}</small></span><i class="ob-arrow">›</i></button><button class="ob-choice ${o.backup?'chosen':''}" data-ob-import><span class="ob-choice-icon ob-tile">↥</span><span><b>${t('Імпорт резервної копії')}</b><small>${o.backup?`${t('Копію підготовлено')} · ${o.backup.data.habits.length} ${t('Звички').toLowerCase()}`:t('Віднови дані з попередньої копії.')}</small></span><i class="ob-arrow">›</i></button><input id="obImport" type="file" accept=".json,application/json" hidden><p class="ob-privacy">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'}${t('Дані зберігаються локально на твоєму пристрої.')}</p></div>`}else{body=`<div class="ob-hero">${obMark(true)}<h1>${t('Ти готовий')}</h1><p>${t('Плавні анімації, чистий дизайн і твої звички — все готово.')}</p></div>`;foot=`<button class="ob-next" data-ob-finish>${t('Почати відстеження')}${check}</button>`}if(!foot)foot=`<button class="ob-next" data-ob-next>${t('Далі')}${arrow}</button>`;el.innerHTML=`<div class="ob-shell"><div class="ob-top">${step>0?`<button class="ob-back" data-ob-back aria-label="${t('Повернутися')}">‹</button>`:'<span></span>'}<div class="ob-progress" aria-label="${step+1} / 5">${Array.from({length:5},(_,i)=>`<i class="${i<=step?'filled':''}"></i>`).join('')}</div>${o.replay?`<button class="ob-back" data-ob-cancel aria-label="${t('Скасувати знайомство')}">×</button>`:'<span></span>'}</div><div class="ob-content ob-step-${step}${changed?' ob-enter':''}">${body}</div><div class="ob-footer">${foot}</div></div>`;if(changed)el.scrollTop=0}
-function onboardingClick(e){const b=e.target.closest('button');if(!b||!onboarding)return;const d=b.dataset,o=onboarding;if('try89'in d){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));b.textContent=on?ct('✓  Completed · 1/1','✓  Виконано · 1/1'):ct('○  Try checking off a habit','○  Спробуй відмітити звичку');return}if('obNext'in d){o.step=Math.min(4,o.step+1);renderOnboarding()}else if('obBack'in d){o.step=Math.max(0,o.step-1);renderOnboarding()}else if('obTheme'in d){o.theme=d.obTheme;o.displayTheme=d.obTheme;o.themeChanged=true;renderOnboarding()}else if('obPack'in d){o.themePack=d.obPack;o.packChanged=true;renderOnboarding()}else if('obTone'in d){o.paletteStyle=d.obTone;o.paletteChanged=true;renderOnboarding()}else if('obAccent'in d){o.accent=d.obAccent;o.accentChanged=true;renderOnboarding()}else if('obFresh'in d){o.backup=null;renderOnboarding()}else if('obImport'in d){$('#obImport').click()}else if('obFinish'in d){finishOnboarding(false)}else if('obSkip'in d){if(o.replay)closeOnboarding();else finishOnboarding(true)}else if('obCancel'in d){closeOnboarding()}}
-async function onboardingChange(e){if(e.target.id==='obCustom'&&onboarding&&/^#[0-9a-f]{6}$/i.test(e.target.value)){onboarding.customAccent=e.target.value;onboarding.accent='custom';onboarding.accentChanged=true;renderOnboarding();return}if(e.target.id!=='obImport'||!e.target.files?.[0]||!onboarding)return;const current=onboarding;try{const backup=await readBackupFile(e.target.files[0]);if(current!==onboarding)return;current.backup=backup;renderOnboarding()}catch{alert(t('Не вдалося прочитати резервну копію.'));e.target.value=''}}
-function closeOnboarding(){onboarding=null;$('#onboarding')?.remove();$('main').inert=false;$('.nav').inert=false;document.documentElement.classList.remove('onboarding-open');apply();render()}
-function finishOnboarding(skip){const o=onboarding;if(!o)return;const backup=skip?null:o.backup;if(backup&&(hasRecords()||readFailed)&&!confirm(t('Під час імпорту буде замінено поточні дані. Продовжити?')))return;let next=backup?.preferences?normalizePrefs(backup.preferences):{...prefs};if(!skip){if(o.themeChanged)next.theme=o.theme;if(o.accentChanged){next.accent=o.accent;next.customAccent=o.customAccent};if(o.paletteChanged)next.paletteStyle=o.paletteStyle;if(o.packChanged)next.themePack=o.themePack}if(!o.replay&&!backup?.preferences)next.holiday=false;if(readFailed&&!backup){closeOnboarding();return}if(backup&&!saveRecoveryBeforeImport())return;if(!writeData(backup?importData81(backup.data):state,next))return;try{localStorage.setItem(ONBOARD_KEY,'done')}catch{}if(backup)clearTransient();closeOnboarding();if(!o.replay){tab='today';settingsSection='';render();$('main').scrollTop=0}}
-
-function obColor(id,tone){return id==='white'?'#ffffff':(tone==='vivid'?vividColors[id]:tone==='pastel'?pastelColors[id]:palette[id][2])||'#ffffff'}
+function startOnboarding(replay){
+ if(onboarding)return
+ onboarding={step:0,replay,theme:prefs.theme,accent:prefs.accent,done:false}
+ const box=document.createElement('div')
+ box.id='onboarding';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true')
+ box.setAttribute('aria-labelledby','introTitle')
+ document.body.append(box)
+ for(const el of document.querySelectorAll('main,.nav'))el.inert=true
+ document.documentElement.classList.add('onboarding-open')
+ box.addEventListener('click',onboardingClick)
+ box.addEventListener('keydown',e=>{if(e.key==='Escape'&&onboarding.replay)closeOnboarding()})
+ renderOnboarding()
+}
+function rcText(uk,en,sk){return prefs.lang==='uk'?uk:prefs.lang==='sk'?sk:en}
+function renderOnboarding(){
+ const o=onboarding,el=$('#onboarding')
+ if(!o||!el)return
+ const s=o.step,L=rcText,dark=o.theme==='dark'||(o.theme==='system'&&media.matches)
+ el.dataset.obMode=dark?'dark':'light'
+ const c=id=>id==='custom'?prefs.customAccent:id==='white'?(dark?'#f7f7fa':'#272830'):(palette[id]||palette.green)[dark?2:1]
+ el.style.setProperty('--spot',c(o.accent))
+ document.querySelector('meta[name=theme-color]').content=dark?'#101113':'#f6f7fa'
+ const titles=['Habit Tracker',L('Спробуй відмітити звичку','Check off a habit','Skús označiť návyk'),L('Твій стиль','Make it yours','Tvoj štýl'),L('Усе готово','You’re all set','Všetko je pripravené')]
+ const subs=[L('Маленькі кроки. Великі зміни.','Small steps. Big changes.','Malé kroky. Veľké zmeny.'),L('Натисни на картку. Це лише приклад.','Tap the card to try it. This is just a demo.','Ťukni na kartu. Je to len ukážka.'),L('Обери тему й колір акценту.','Choose a theme and accent color.','Vyber si motív a farbu zvýraznenia.'),L('Ти можеш почати з однієї звички.','Start with just one habit.','Začni jedným návykom.')]
+ const btn=(id,label,cls='')=>`<button class="${cls}" data-intro="${id}">${label}</button>`
+ const ack=L('Готово','Done','Hotovo'),back=L('Назад','Back','Späť')
+ let visual='',controls=''
+ if(s===0){
+  visual=`<div class="haloRC"><img alt="" width="108" height="108" src="${iconFile(prefs.appIcon)}"></div>`
+  controls=languages93()
+ }else if(s===1){
+  visual=`<div class="demoRC" data-done="${o.done}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle cx="60" cy="60" r="52" pathLength="100"/></svg><b aria-live="polite">${o.done?'100':'0'}%</b></div>`
+  controls=`<button class="exampleRC" data-intro="demo" aria-pressed="${o.done}"><span aria-hidden="true">📖</span><b>${L('Прочитати 10 сторінок','Read 10 pages','Prečítať 10 strán')}</b><i>${icon('tick')}</i></button>`
+ }else if(s===2){
+  controls=`<div class="themesRC">${[['system',L('Як у системі','System','Systém')],['light',L('Світла','Light','Svetlý')],['dark',L('Темна','Dark','Tmavý')]].map(([id,label])=>`<button data-mode="${id}" aria-pressed="${id===o.theme}"><i></i>${label}</button>`).join('')}</div>
+  <div class="spotsRC">${[...new Set(['white','green','blue','purple','red','orange',o.accent])].map(id=>`<button data-color="${id}" style="--dot:${c(id)}" aria-pressed="${o.accent===id}" aria-label="${id==='white'?L('Монохром','Monochrome','Jednofarebný'):palette[id]?t(palette[id][0]):id}"><i></i></button>`).join('')}</div>`
+ }else visual=`<div class="haloRC"><strong>${icon('tick')}</strong></div>`
+ const moved=el.dataset.step!==String(s)
+ el.dataset.step=s
+ el.innerHTML=`<div class="introRC">
+ <div class="stepRC">${s?btn('back','‹','prevRC'):'<span></span>'}<div role="img" aria-label="${s+1} / 4">${[0,1,2,3].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div>${s<3?btn('skip',o.replay?ct('Close','Закрити'):L('Пропустити','Skip','Preskočiť')):'<span></span>'}</div>
+ <section class="${moved?'enterRC':''}">${visual}<h1 tabindex="-1" id="introTitle">${titles[s]}</h1><p>${subs[s]}</p>${controls}</section>
+ <div class="actionsRC">${s<3?btn('next',s?L('Далі','Continue','Ďalej'):L('Почати','Get started','Začať'),'goRC'):o.replay?btn('finish',ack,'goRC'):btn('create',L('Створити першу звичку','Create my first habit','Vytvoriť prvý návyk'),'goRC')+btn('login',L('Увійти в акаунт','Sign in','Prihlásiť sa'),'loginRC')+btn('finish',L('Продовжити без акаунта','Continue without an account','Pokračovať bez účtu'))+btn('restore',L('Відновити з копії','Restore from backup','Obnoviť zo zálohy'))}</div></div>`
+ if(s)el.querySelector('.prevRC').setAttribute('aria-label',back)
+ if(moved){el.scrollTop=0;el.querySelector('h1').focus({preventScroll:true})}
+}
+function onboardingClick(e){
+ const b=e.target.closest('button'),o=onboarding
+ if(!b||!o)return
+ const {intro,mode,color}=b.dataset
+ if(intro==='demo'){
+  o.done=!o.done;b.setAttribute('aria-pressed',o.done)
+  $('.demoRC').dataset.done=o.done;$('.demoRC b').textContent=o.done?'100%':'0%';return
+ }
+ if(intro==='skip')return o.replay?closeOnboarding():finishOnboarding(true)
+ if(['finish','create','login','restore'].includes(intro))return finishOnboarding(false,intro)
+ if(intro==='next')o.step++
+ if(intro==='back')o.step--
+ if(mode)o.theme=mode
+ if(color)o.accent=color
+ renderOnboarding()
+ if(mode||color)document.querySelector('#onboarding [data-'+(mode?'mode':'color')+'][aria-pressed=true]')?.focus({preventScroll:true})
+}
+function closeOnboarding(){
+ onboarding=null;$('#onboarding')?.remove();$('main').inert=false;$('.nav').inert=false
+ document.documentElement.classList.remove('onboarding-open');apply();render()
+}
+function finishOnboarding(skip,action){
+ const o=onboarding
+ if(!o)return
+ if(readFailed)return closeOnboarding()
+ const next=skip?prefs:{...prefs,theme:o.theme,accent:o.accent}
+ if(o.replay){
+  if(prefs.theme!==o.theme||prefs.accent!==o.accent){
+   prefs.theme=o.theme;prefs.accent=o.accent;savePrefs()
+  }
+  return closeOnboarding()
+ }
+ if(!writeData(state,next))return
+ try{localStorage.setItem(ONBOARD_KEY,'done')}catch{}
+ {
+  tab=['login','restore'].includes(action)?'settings':'today';settingsSection=action==='restore'?'data':action==='login'?'account':''
+  if(action==='login')cloud.formMode='login'
+ }
+ closeOnboarding()
+ $('main').scrollTop=0
+ if(action==='create')edit()
+ if(action==='login')document.querySelector('#ht-cloud-form input[name=username]')?.scrollIntoView({block:'center'})
+}
