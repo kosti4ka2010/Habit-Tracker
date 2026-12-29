@@ -1,7 +1,7 @@
 {
   "name": "Habit Tracker",
   "short_name": "Habit Tracker",
-  "start_url": "./install-christmas.html",
+  "start_url": "./install-christmas",
   "scope": "./",
   "display": "standalone",
   "background_color": "#111315",

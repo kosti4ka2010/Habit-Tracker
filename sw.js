@@ -1,5 +1,6 @@
-const CACHE='habit-tracker-v0.9.0';
+const CACHE='habit-tracker-v1.0.0-r2';
 const assets=[
+  "./install-mono2.html","./manifest-mono2.json","./icon-mono2-192.png","./icon-mono2-512.png",
   "./manifest-dusk.json",
   "./install-dusk.html",
   "./icon-dusk-192.png",
@@ -15,7 +16,6 @@ const assets=[
 
   "./",
   "./app.css",
-  "./onboarding-background.svg",
   "./icon-192.png",
   "./icon-activity-192.png",
   "./icon-activity-512.png",
@@ -79,6 +79,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   await Promise.all(assets.map(async path=>{
     const url=new URL(path,self.registration.scope);
     const key=url.href;
+    if(path.startsWith('./install-')&&url.hostname.endsWith('.pages.dev'))url.pathname=url.pathname.replace(/\.html$/,'');
     if(/\.(js|css)$/.test(path))url.searchParams.set('build',CACHE);
     const response=await fetch(url,{cache:'reload'});
     if(!response.ok)throw Error('Could not cache '+path);
@@ -87,4 +88,4 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('habit-tracker-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;u.search='';u.hash='';if(!shell.has(u.href))return;e.respondWith(caches.open(CACHE).then(async c=>await c.match(u.href)||fetch(e.request)));});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;u.search='';u.hash='';if(/\/install-[a-z0-9-]+$/.test(u.pathname))u.pathname+='.html';if(!shell.has(u.href))return;e.respondWith(caches.open(CACHE).then(async c=>await c.match(u.href)||fetch(e.request)));});

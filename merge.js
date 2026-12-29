@@ -17,9 +17,9 @@ function htEqual(a,b){
  return true
 }
 const htClone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
-function htMerge(base,local,remote){
+function htMerge(base,local,remote,picks=null){
  const conflicts=[];
- function choose(b,l,r,path){if(htEqual(l,r))return htClone(l);if(htEqual(l,b))return htClone(r);if(htEqual(r,b))return htClone(l);conflicts.push(path);return htClone(l)}
+ function choose(b,l,r,path){if(htEqual(l,r))return htClone(l);if(htEqual(l,b))return htClone(r);if(htEqual(r,b))return htClone(l);if(path.startsWith('entries/')&&picks?.has(path))return htClone(picks.get(path)==='remote'?r:l);conflicts.push(path);return htClone(l)}
  function map(b,l,r,path){const out=Object.create(null);for(const k of htKeys(b,l,r)){if(path==='preferences'&&k==='pins87'){
    const ids=a=>new Set(Array.isArray(a)?a.filter(x=>typeof x==='string'):[])
    const baseIds=ids(b?.[k]),left=ids(l?.[k]??b?.[k]),right=ids(r?.[k]??b?.[k])
