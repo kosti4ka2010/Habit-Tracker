@@ -1525,7 +1525,7 @@ main>.header h1 button.home96{appearance:none;display:inline-block;vertical-alig
 #onboarding .langs93{background:var(--ob-card);border-radius:21px;box-shadow:0 6px 30px #00000008;border:1px solid var(--ob-line);padding:5px;display:grid;grid-template-columns:repeat(3,1fr)}
 #onboarding .langs93 label{padding:12px 2px;gap:6px;min-width:0;font-size:clamp(11px,3.25vw,14px)}
 #onboarding .langs93 label:has(:checked){background:color-mix(in srgb,var(--spot) 9%,transparent);box-shadow:inset 0 0 0 1.5px var(--spot)}
-.demoRC svg{position:absolute;width:100%;transform:rotate(-90deg);fill:none;stroke:var(--ob-line);stroke-width:9}
+#onboarding .demoRC > svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:rotate(-90deg);fill:none;stroke:var(--ob-line);stroke-width:9}
 .demoRC circle+circle{stroke:var(--spot);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset .48s ease}
 .demoRC[data-done=true] circle+circle{stroke-dashoffset:0}
 .demoRC b{font-size:29px;letter-spacing:-1px}
