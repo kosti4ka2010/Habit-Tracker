@@ -7,16 +7,26 @@ export async function onRequest({request,env}) {
   if(!sameOrigin(request))return json({ok:false,error:'invalid_request'},403);
   try {
     await setup(env.DB);
+    await teamTables(env.DB);
+    if(request.method==='GET'&&new URL(request.url).searchParams.get('view')==='author'){
+      const {results}=await env.DB.prepare('SELECT * FROM ht_author').all()
+      return json({ok:true,items:results})
+    }
     const user=await currentUser(env.DB,request);
     if(!user)return json({ok:false,error:'not_authenticated'},401);
     if(request.headers.get('X-HT-Account')!==user.id)return json({ok:false,error:'account_mismatch'},409);
-    if(user.role!=='owner')return json({ok:false,error:'forbidden'},403);
+    if(user.role!=='owner'&&request.method==='GET'){
+      const row=await env.DB.prepare('SELECT level FROM ht_managers WHERE uid=?').bind(user.id).first()
+      return await staff(env.DB,user,request,row?.level||0)
+    }
     const now=Math.floor(Date.now()/1000);
     if(request.method==='POST'){
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json')||request.headers.get('Origin')!==new URL(request.url).origin)return json({ok:false,error:'invalid_request'},403);
       const raw=await limitedText(request,4096);
       let body;try{body=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_request'},400)}
       if(!body||typeof body.action!=='string')return invalidInviteRequest();
+      if(['manager','team_sync','author'].includes(body.action))return await teamWrite(env,user,request,body)
+      if(user.role!=='owner')return denied()
       if(body.action==='system'&&body.registration===2&&(!env.HT_TURNSTILE_SITE||!env.HT_TURNSTILE_SECRET))return json({ok:false,error:'challenge_failed'},503);
       if(['system','announce','remove_news','suspend','unblock','require_password','pause','resume'].includes(body.action))
         return await manage(env.DB,user,body);
@@ -155,7 +165,7 @@ async function dashboard(db,p,offset){
   const q=(p.get('q')||'').trim().slice(0,80).toLowerCase().replace(/^@/,'');
   const filter=({active:'COALESCE(h.blocked,0)<=unixepoch()',blocked:'h.blocked>unixepoch()',owner:"u.role='owner'",user:"u.role='user'"})[p.get('filter')];
   const order=({old:'u.created_at ASC',seen:'h.seen DESC',name:'u.username ASC'})[p.get('sort')];
-  const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,r.email,r.method,
+  const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,COALESCE((SELECT level FROM ht_managers WHERE uid=u.id),0) manager,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,r.email,r.method,
     COALESCE((SELECT revision FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0),0) sync_revision,
     (SELECT count(*) FROM sessions WHERE user_id=u.id AND expires_at>unixepoch()) active_sessions,
     (SELECT length(CAST(payload AS BLOB)) FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0) bytes,
@@ -185,3 +195,57 @@ async function dashboard(db,p,offset){
     users:rows.results.slice(0,PAGE_SIZE),has_more:rows.results.length>PAGE_SIZE});
 }
 
+// Delegation is independent of the owner role and cannot authorize owner endpoints.
+async function teamTables(db){
+ await db.batch([
+  db.prepare("CREATE TABLE IF NOT EXISTS ht_managers(uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, level INTEGER NOT NULL CHECK(level IN (1,2)))"),
+  db.prepare("CREATE TABLE IF NOT EXISTS ht_author(lang TEXT PRIMARY KEY, title TEXT, message TEXT, signature TEXT, footer TEXT, contact TEXT)")
+ ])
+}
+async function staff(db,user,request,level){
+ const params=new URL(request.url).searchParams
+ if(request.method==='GET'){
+  if(params.get('view')==='access')return json({ok:true,level})
+  if(params.get('view')!=='team'||!level)return denied()
+  const offset=Number(params.get('offset')||0)
+  if(!int(offset,1000000))return invalid()
+  const {results}=await db.prepare(`SELECT u.id,u.username,h.paused,h.synced FROM users u
+   LEFT JOIN ht_people h ON h.uid=u.id WHERE u.role='user' AND u.id<>?
+   AND NOT EXISTS(SELECT 1 FROM ht_managers WHERE uid=u.id)
+   ORDER BY u.username LIMIT 51 OFFSET ?`).bind(user.id,offset).all()
+  return json({ok:true,level,users:results.slice(0,50),more:results.length>50})
+ }
+ return denied()
+}
+const denied=()=>json({ok:false,error:'forbidden'},403)
+async function teamWrite(env,user,request,b){
+ const db=env.DB
+ if(b.action==='team_sync'){
+  if(typeof b.id!=='string'||!int(b.pause,1))return invalid()
+  const [r]=await db.batch([db.prepare(`INSERT INTO ht_people(uid,paused)
+   SELECT id,? FROM users WHERE id=? AND id<>? AND role='user'
+   AND NOT EXISTS(SELECT 1 FROM ht_managers WHERE uid=users.id)
+   AND EXISTS(SELECT 1 FROM ht_managers WHERE uid=? AND level=2)
+   ON CONFLICT(uid) DO UPDATE SET paused=excluded.paused`).bind(b.pause,b.id,user.id,user.id),
+   logChange(db,b.pause?'team_pause':'team_resume',user.username+' → '+b.id)])
+  return r.meta.changes?json({ok:true}):denied()
+ }
+ if(user.role!=='owner')return denied()
+ if(b.action==='author'){
+  const keys=['title','message','signature','footer','contact']
+  if(!['uk','sk','en'].includes(b.lang)||keys.some((k,i)=>typeof b[k]!=='string'||b[k].length>[80,800,80,160,160][i]))return invalid()
+  const [r]=await db.batch([db.prepare(`INSERT OR REPLACE INTO ht_author(lang,title,message,signature,footer,contact)
+    SELECT ?,?,?,?,?,? WHERE ${ownerCheck}`).bind(b.lang,...keys.map(k=>b[k].trim()),user.id),logChange(db,'author',b.lang)])
+  return changed(r)
+ }
+ if(b.action!=='manager'||!int(b.level,2)||typeof b.id!=='string'||b.id===user.id)return invalid()
+ const check=await recheckPassword(env,request,user,b.password)
+ if(check.error)return check.error
+ const guard=`EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner' AND password_hash=?)
+ AND EXISTS(SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>unixepoch())`
+ const stmt=b.level?db.prepare(`INSERT OR REPLACE INTO ht_managers(uid,level)
+ SELECT id,? FROM users WHERE id=? AND role='user' AND ${guard}`).bind(b.level,b.id,user.id,check.hash,user.id,check.session)
+ :db.prepare('DELETE FROM ht_managers WHERE uid=? AND '+guard).bind(b.id,user.id,check.hash,user.id,check.session)
+ const [r]=await db.batch([stmt,logChange(db,'manager',b.id+' / '+b.level)])
+ return changed(r)
+}
