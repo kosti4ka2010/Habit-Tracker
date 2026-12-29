@@ -1667,3 +1667,14 @@ html body .tools88 button[data-bulk88]:only-child{justify-self:end;display:flex;
 @keyframes auroraSeal{0%{opacity:0;transform:scale(.38) rotate(-45deg)}60%{opacity:1;transform:scale(.98)}78%{transform:scale(1.12)}100%{transform:none}}
 @keyframes auroraPulse{0%{opacity:0;scale:.68}12%{opacity:.48}100%{opacity:0;scale:5}}
 @keyframes auroraName{from{opacity:0;transform:translateY(12px);letter-spacing:3px}to{opacity:1;transform:none}}
+
+#launchSplash.auroraLaunch.accentAurora.launch-running{
+ background:radial-gradient(ellipse at center,color-mix(in srgb,var(--aurora-tone) 24%,#070b15),#070b15 78%)
+}
+:root[data-resolved-theme=light] #launchSplash.auroraLaunch.accentAurora.launch-running{
+ background:radial-gradient(ellipse at center,#fff,color-mix(in srgb,var(--aurora-tone) 16%,#fff) 82%)
+}
+#launchSplash.accentAurora .splash-ring,#launchSplash.accentAurora::after{stroke:var(--aurora-tone);color:var(--aurora-tone)}
+#launchSplash.accentAurora svg{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--aurora-tone) 52%,transparent))}
+#launchSplash.auroraLaunch.accentAurora::before{background:radial-gradient(closest-side,#070b15 22%,transparent)}
+:root[data-resolved-theme=light] #launchSplash.auroraLaunch.accentAurora::before{background:radial-gradient(closest-side,#fff 24%,transparent)}
