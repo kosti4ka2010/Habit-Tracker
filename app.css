@@ -182,7 +182,7 @@ button:active{transform:scale(.975)}
 }
 /* Onboarding deliberately retains the approved light, frosted artwork for every step. */
 #onboarding{position:fixed;inset:0;z-index:10000;overflow:auto;overscroll-behavior:contain;background:var(--ob-bg);color:#171925;color-scheme:light;display:flex;justify-content:center;align-items:stretch;touch-action:pan-y;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-.onboarding-open #holidaySnow,.onboarding-open #launchSplash,.onboarding-open main,.onboarding-open .nav,.onboarding-open #undoBanner{visibility:hidden!important}
+.onboarding-open #holidaySnow,.onboarding-open #launchSplash:not(.accentAurora),.onboarding-open main,.onboarding-open .nav,.onboarding-open #undoBanner{visibility:hidden!important}
 
 /* v0.6.0 Preview 2 — neutral aggregate statistics in Multicolor. */
 :root[data-accent=multi]{--stats-neutral:#e0e0e5;--stats-gradient:linear-gradient(0deg,#9a9aa3,#e0e0e5)}
@@ -1678,3 +1678,5 @@ html body .tools88 button[data-bulk88]:only-child{justify-self:end;display:flex;
 #launchSplash.accentAurora svg{filter:drop-shadow(0 0 13px color-mix(in srgb,var(--aurora-tone) 52%,transparent))}
 #launchSplash.auroraLaunch.accentAurora::before{background:radial-gradient(closest-side,#070b15 22%,transparent)}
 :root[data-resolved-theme=light] #launchSplash.auroraLaunch.accentAurora::before{background:radial-gradient(closest-side,#fff 24%,transparent)}
+
+.onboarding-open #launchSplash.accentAurora.launch-running{z-index:10001}
