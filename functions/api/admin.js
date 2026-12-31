@@ -23,12 +23,12 @@ export async function onRequest({request,env}) {
     const now=Math.floor(Date.now()/1000);
     if(request.method==='POST'){
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('application/json')||request.headers.get('Origin')!==new URL(request.url).origin)return json({ok:false,error:'invalid_request'},403);
-      const raw=await limitedText(request,4096);
+      const raw=await limitedText(request,user.role==='owner'?48000:4096);
       let body;try{body=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_request'},400)}
       if(!body||typeof body.action!=='string')return invalidInviteRequest();
       if(['manager','team_sync','author'].includes(body.action))return await teamWrite(env,user,request,body)
       if(user.role!=='owner')return denied()
-      if(body.action==='remove_avatar')return await removeAvatar(env.DB,user,body)
+      if(body.action==='set_avatar'||body.action==='remove_avatar')return await editAvatar(env.DB,user,body)
       if(body.action==='system'&&body.registration===2&&(!env.HT_TURNSTILE_SITE||!env.HT_TURNSTILE_SECRET))return json({ok:false,error:'challenge_failed'},503);
       if(['system','announce','remove_news','suspend','unblock','require_password','pause','resume'].includes(body.action))
         return await manage(env.DB,user,body);
@@ -168,17 +168,39 @@ const avatarField=`(SELECT CASE WHEN json_valid(payload) THEN
     THEN json_extract(payload,'$.preferences.avatar84') END END
   FROM sync_records WHERE user_id=u.id AND collection='preferences'
   AND record_key='__snapshot_v1' AND deleted=0) avatar,`
-async function removeAvatar(db,user,b){
+async function editAvatar(db,user,b){
+  const setting=b.action==='set_avatar'
+  const photo=setting?b.avatar:''
+  if(setting){
+    if(typeof photo!=='string'||photo.length>46000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo))return invalid()
+    let bytes
+    try{bytes=atob(photo.slice(23))}catch{return invalid()}
+    if(!bytes.endsWith('\xff\xd9')||bytes.length<100)return invalid()
+    // Canvas JPEG, square, at most 240 pixels.
+    let pos=2,valid=false
+    while(pos+9<bytes.length&&bytes.charCodeAt(pos)===255){
+      const marker=bytes.charCodeAt(pos+1),word=i=>bytes.charCodeAt(i)*256+bytes.charCodeAt(i+1)
+      if(marker===192||marker===194){
+        const h=word(pos+5),w=word(pos+7)
+        valid=w===h&&w>0&&w<=240
+        break
+      }
+      if(marker===218||word(pos+2)<2)break
+      pos+=2+word(pos+2)
+    }
+    if(!valid)return invalid()
+  }
   if(typeof b.id!=='string'||!b.id||b.id===user.id||typeof b.username!=='string'||
      !Number.isSafeInteger(b.revision)||b.revision<1)return invalid()
   // Only the displayed revision can be modified. Retire its cached delta atomically.
   const [result]=await db.batch([
-    db.prepare(`UPDATE sync_records SET payload=json_set(payload,'$.preferences.avatar84',''),revision=revision+1
+    db.prepare(`UPDATE sync_records SET payload=json_set(payload,'$.preferences.avatar84',?),revision=revision+1
       WHERE user_id=? AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0 AND revision=?
-      AND json_type(payload,'$.preferences.avatar84')='text' AND length(json_extract(payload,'$.preferences.avatar84'))>0
+      AND json_type(payload,'$.preferences')='object'
+      AND (? OR (json_type(payload,'$.preferences.avatar84')='text' AND length(json_extract(payload,'$.preferences.avatar84'))>0))
       AND EXISTS(SELECT 1 FROM users WHERE id=? AND username=? AND role='user')
-      AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner')`).bind(b.id,b.revision,b.id,b.username,user.id),
-    logChange(db,'remove_avatar',b.username),
+      AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner')`).bind(photo,b.id,b.revision,Number(setting),b.id,b.username,user.id),
+    logChange(db,b.action,b.username),
     db.prepare(`DELETE FROM sync_records WHERE changes()>0 AND user_id=? AND collection='preferences'
       AND record_key='__delta_v2' AND revision<=?`).bind(b.id,b.revision)
   ])
