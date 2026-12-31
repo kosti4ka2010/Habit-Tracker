@@ -259,7 +259,7 @@ async function teamWrite(env,user,request,b){
  if(user.role!=='owner')return denied()
  if(b.action==='author'){
   const keys=['title','message','signature','footer','contact']
-  if(!['uk','sk','en'].includes(b.lang)||keys.some((k,i)=>typeof b[k]!=='string'||b[k].length>[80,800,80,160,160][i]))return invalid()
+  if(!['uk','sk','en','pl'].includes(b.lang)||keys.some((k,i)=>typeof b[k]!=='string'||b[k].length>[80,800,80,160,160][i]))return invalid()
   const [r]=await db.batch([db.prepare(`INSERT OR REPLACE INTO ht_author(lang,title,message,signature,footer,contact)
     SELECT ?,?,?,?,?,? WHERE ${ownerCheck}`).bind(b.lang,...keys.map(k=>b[k].trim()),user.id),logChange(db,'author',b.lang)])
   return changed(r)
