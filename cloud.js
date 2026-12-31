@@ -3,7 +3,7 @@ const cloudEnabled=location.protocol==='https:'&&(/^(?:[a-z0-9-]+\.)?habit-track
 const cloudMetaKey=profileStorageKey('habit-tracker-cloud-base-v1');
 const cloudDevicePrefs=['lastBackup','lastCelebratedDay','desktopLayout','appIcon','wall84','dim84'];
 const cloud={user:null,checked:false,busy:false,status:'',conflict:null,timer:null,paused:false,formMode:'login',abort:false};
-const ct=(en,uk)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en;
+const ct=(en,uk)=>prefs.lang==='uk'?uk:localText101(en);
 function snapshotNow(){const p=htClone(prefs);for(const k of cloudDevicePrefs)delete p[k];return {version:1,data:htClone(state),preferences:p}}
 function validCloudSnapshot(s){try{return s&&s.version===1&&s.preferences&&typeof s.preferences==='object'&&!Array.isArray(s.preferences)&&safeBackupTree(s)&&valid(s.data)}catch{return false}}
 // Only the local sync baseline is compressed. Existing JSON baselines stay readable.
@@ -50,7 +50,7 @@ function lastSync97(stamp){
  if(!stamp)try{stamp=Number(localStorage.getItem(profileStorageKey('ht-last-sync97')))}catch{}
  if(!stamp||!Number.isFinite(stamp)||!Number.isFinite(new Date(stamp).getTime()))return ''
  const d=new Date(stamp)
- return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
+ return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
 }
 function cloudStatus(s){cloud.status=s;const el=document.getElementById('ht-cloud-status');if(el)el.textContent=s}
 function cloudRerender(){if(tab==='settings'&&['','account','owner'].includes(settingsSection))render()}
@@ -135,7 +135,7 @@ async function restoreBase86(){
   if(!validCloudSnapshot(r.snapshot)||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('invalid_snapshot');
   const packed=await encodeBase86(activeCloudProfile,r.revision,r.snapshot);
   if(!current86()||!htEqual(local,snapshotNow()))return;
-  if(!confirm(prefs.lang==='sk'?'Nahradiť údaje v zariadení návykmi z cloudu ('+r.snapshot.data.habits.length+')? Nesynchronizované zmeny sa prepíšu. Miestna záloha zostane zachovaná.':ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
+  if(!confirm(prefs.lang==='pl'?'Zastąpić dane urządzenia kopią z chmury (liczba nawyków: '+r.snapshot.data.habits.length+')? Niezsynchronizowane zmiany zostaną nadpisane. Lokalna kopia zapasowa pozostanie.':prefs.lang==='sk'?'Nahradiť údaje v zariadení návykmi z cloudu ('+r.snapshot.data.habits.length+')? Nesynchronizované zmeny sa prepíšu. Miestna záloha zostane zachovaná.':ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
   if(!await cloudSaveSnapshot(r.snapshot))throw Error('storage86');
   if(!writeBase86(packed))return;
   cloud.missing86=false;cloud.conflict=null;cloud.storageIssue=false;
@@ -256,7 +256,7 @@ async function cloudOwnerLoad(offset=0){
 }
 async function cloudOwnerRevoke(username){
  if(!cloudIsOwner()||ownerPanel.busy||!ownerPanel.data?.users.some(u=>u.username===username&&u.role==='user'))return;
- if(!confirm(prefs.lang==='sk'?'Odhlásiť @'+username+' zo všetkých online relácií? Účet a návyky ostanú zachované.':ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
+ if(!confirm(prefs.lang==='pl'?'Zakończyć wszystkie sesje online @'+username+'? Nawyki i konto pozostaną bez zmian.':prefs.lang==='sk'?'Odhlásiť @'+username+' zo všetkých online relácií? Účet a návyky ostanú zachované.':ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
  const id=cloud.user.id;ownerPanel.busy=true;ownerPanel.error='';ownerRender();let ok=false;
  try{await cloudCall('admin',{action:'revoke_sessions',username});ok=cloudIsOwner()&&cloud.user.id===id;}
  catch(e){ownerPanel.error=cloudError(e)}finally{ownerPanel.busy=false;ownerRender()}
@@ -277,7 +277,7 @@ const eventNames=()=>({
  suspend:ct('Suspended','Заблоковано'),unblock:ct('Unblocked','Розблоковано'),system:ct('Settings changed','Змінено налаштування'),
  announce:ct('Announcement published','Додано оголошення'),remove_news:ct('Announcement removed','Видалено оголошення')
 });
-const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
 const dashSize=v=>Number(v||0)<1024?(v||0)+' B':(v/1024).toFixed(1)+' KiB';
 const dashOptions=(choices,current)=>Object.entries(choices).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
 function ownerPortrait(u){
@@ -654,7 +654,7 @@ function openInvites() {
   box.id='invitePanel';
   box.setAttribute('aria-labelledby','inviteHeading');
   const tr=ct;
-  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',
+  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',
     {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   box.innerHTML=`<header><h2 id="inviteHeading">${tr('Invitations','Запрошення')}</h2>
     <button data-inv="close" aria-label="${tr('Close','Закрити')}">×</button></header>
@@ -789,7 +789,7 @@ async function accountPanel(mode,uid){
   };
   const call=(action,data={})=>cloudCall('auth',{...data,account,action:'account_'+action});
   const note=message=>{status.textContent=message;box.scrollTop=0};
-  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
   function draw(){
     if(deleting){
       area.innerHTML=`<b>${esc(target.display_name)} · @${esc(target.username)}</b>
@@ -976,7 +976,7 @@ async function wipeAccount81(){
  if(!current()||!navigator.onLine)return warn('Connect and sign in to this account first.','Підключись до інтернету й увійди в цей акаунт.');
  if(cloud.busy||cloud.paused||readFailed)return warn('Wait for sync or reload the app first.','Дочекайся синхронізації або перезавантаж застосунок.');
  const name='@'+cloud.user.username;
- const answer=prompt(prefs.lang==='sk'?'Vymazať všetky údaje používateľa '+name+' v cloude a na synchronizovaných zariadeniach? Neuložené zmeny sa stratia. Je to nezvratné. Účet zostane aktívny. Potvrď zadaním mena '+name+'.':ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
+ const answer=prompt(prefs.lang==='pl'?'Usunąć wszystkie dane użytkownika '+name+' z chmury i zsynchronizowanych urządzeń? Utracisz niezsynchronizowane zmiany. Operacja jest nieodwracalna. Konto pozostanie aktywne. Aby potwierdzić, wpisz '+name+'.':prefs.lang==='sk'?'Vymazať všetky údaje používateľa '+name+' v cloude a na synchronizovaných zariadeniach? Neuložené zmeny sa stratia. Je to nezvratné. Účet zostane aktívny. Potvrď zadaním mena '+name+'.':ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
  if(answer===null)return;
  if(answer.trim()!==name)return warn('Username mismatch. Cancelled.','Логін не збігається. Дію скасовано.');
  if(!current()||cloud.busy||cloud.paused)return;

@@ -63,7 +63,7 @@ const scheduleUI=(()=>{
 })();
 
 const weeklyReview=(()=>{
-const L=(uk,en)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en,day=()=>today();
+const L=(uk,en)=>prefs.lang==='uk'?uk:localText101(en),day=()=>today();
 let report=false,week=0,pick=-1;
 const button=(act,text,arg='',cls='')=>`<button type="button" class="e-btn ${cls}" data-eight="${act}" data-arg="${esc(String(arg))}">${text}</button>`;
 const hint=s=>`<p class="e-hint">${s}</p>`, row=(a,b)=>`<div class="e-row">${a}${b}</div>`;
@@ -349,7 +349,7 @@ const htAccount83=(()=>{
  const field=(label,name,kind='text',attrs='')=>`<label>${label}<input name="${name}" type="${kind}" required ${attrs} autocapitalize="none" spellcheck="false"></label>`;
  const pass=label=>field(label,'password','password','autocomplete="current-password" maxlength="128"');
  const btn=(act,label,cls='settings-action')=>`<button type="button" data-ht83-action="${act}" class="${cls}">${label}</button>`;
- const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+ const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
  const masked=()=>document.documentElement.hasAttribute('data-ht83-mask');
  function message(e){const dict={NotAllowedError:tr('Verification cancelled','Підтвердження скасовано'),kit_required:tr('Save a recovery kit first','Спершу збережи резервний комплект'),invalid_credentials:tr('Key verification failed','Ключ не підтверджено'),bad_code:tr('Invalid or already-used code.','Недійсний або вже використаний код.'),wrong_password:tr('Incorrect password.','Неправильний пароль.'),try_later:tr('Too many attempts. Try later.','Забагато спроб. Повтори пізніше.'),invalid_fields:tr('Check the fields.','Перевір поля.'),not_authenticated:tr('Sign in again.','Увійди знову.'),account_changed:tr('The account changed. Try again.','Акаунт змінився. Повтори спробу.'),change_required:tr('Change your password first.','Спочатку зміни пароль.'),forbidden:tr('Not permitted.','Доступ заборонено.')};return dict[e?.message]||tr('Security service unavailable.','Сервіс безпеки недоступний.')}
  async function call(action,data={},id=account()?.id){const r=await fetch('/api/auth',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-HT-Security':'1','Content-Type':'application/json'},body:JSON.stringify({action,...data,...(id?{account:id}:{})})});let b;try{b=await r.json()}catch{throw Error('server_unavailable')}if(!r.ok||!b.ok)throw Error(b.error||'server_unavailable');return b}
@@ -535,7 +535,7 @@ const everyday91=(()=>{
 const studio=(()=>{
 const root=document.documentElement
 let profile85=null;let folds=new Map(),mode='list',query='',drag=null,hidden=false
-const uk=(a,b)=>prefs.lang==='uk'?a:prefs.lang==='sk'?slovak93(b):b
+const uk=(a,b)=>prefs.lang==='uk'?a:localText101(b)
 const svg=(p)=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+p+'"/></svg>'
 const button=(id,label,path,active=false)=>`<button type="button" data-s85="${id}" title="${label}" aria-label="${label}" class="${active?'picked':''}">${svg(path)}</button>`
 function enhance(){
@@ -569,7 +569,7 @@ function enhance(){
  }
  const nav=document.querySelector('.nav'),foot=nav.querySelector('.desktop-foot')
  if(!foot)return
- foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v1.0.1 Beta 1</span>'
+ foot.innerHTML=everyday91.syncBox()+button('slim',uk('Бічна панель','Sidebar'),'M3 4h18v16H3zM9 4v16')+'<span>v1.0.1</span>'
  if(tab!=='today'||!desktopActive()){query='';drag=null;return}
  const side=document.querySelector('.today-overview'),list=document.querySelector('.today-habits')
  if(!list||!side)return

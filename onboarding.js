@@ -7,7 +7,7 @@ function buildDemoData(endDate=new Date()){
   let seed=0x72ac813e;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-  for(const m of habitTemplates){const id='demo-'+m.id;data.habits.push({id,kind:m.kind||'build',name:t(m.name),goal:t(m.goal),symbol:'✓',created:start,iconMode:'emoji',emoji:m.emoji,color:m.color,counterStep:m.step,targets:[{from:start,target:m.target,unit:prefs.lang==='sk'?slovak93(m.unit):m.unit}],rules:[{from:start,anchor:start,type:m.type,period:m.period,step:m.step,interval:1,end:null,deadline:null}],schedules:[{from:start,days:ALL_DAYS.slice()}],archives:[],pauses:[]})}
+  for(const m of habitTemplates){const id='demo-'+m.id;data.habits.push({id,kind:m.kind||'build',name:t(m.name),goal:t(m.goal),symbol:'✓',created:start,iconMode:'emoji',emoji:m.emoji,color:m.color,counterStep:m.step,targets:[{from:start,target:m.target,unit:localText101(m.unit)}],rules:[{from:start,anchor:start,type:m.type,period:m.period,step:m.step,interval:1,end:null,deadline:null}],schedules:[{from:start,days:ALL_DAYS.slice()}],archives:[],pauses:[]})}
   const dates=dateRange(start,end),base=[.70,.59,.76,.84,.66,.72,.62,.50];
   let weekly=0,monthBias=0,lastMonth='',goodRun=0,badRun=0;
   dates.forEach((k,i)=>{
@@ -819,7 +819,7 @@ function startOnboarding(replay){
  box.addEventListener('keydown',e=>{if(e.key==='Escape'&&onboarding.replay)closeOnboarding()})
  renderOnboarding()
 }
-function rcText(uk,en,sk){return prefs.lang==='uk'?uk:prefs.lang==='sk'?sk:en}
+function rcText(uk,en,sk){return prefs.lang==='uk'?uk:prefs.lang==='sk'?sk:localText101(en)}
 function renderOnboarding(){
  const o=onboarding,el=$('#onboarding')
  if(!o||!el)return
