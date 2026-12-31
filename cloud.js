@@ -95,7 +95,7 @@ async function cloudOpenAccount(user){
  }
  cloudSwitch(user.id);
 }
-async function cloudAuth(e){e.preventDefault();if(cloud.busy||!cloudEnabled)return;authGeneration++;const form=e.target;const action=cloud.formMode==='register'&&!activeCloudProfile?'register':'login';const username=form.elements.username.value,password=form.elements.password.value;const body={action,username,password};if(action==='register'){body.display_name=form.elements.display_name.value.trim()||username;body.email=form.elements.email.value.trim();
+async function cloudAuth(e){e.preventDefault();if(cloud.busy||!cloudEnabled)return;authGeneration++;const form=e.target;const action=cloud.formMode==='register'&&!activeCloudProfile?'register':'login';const username=form.elements.username.value,password=form.elements.password.value;const body={action,username,password};if(action==='register'){body.display_name=username;body.email=form.elements.email.value.trim();
 
  if(form.elements.invitation)body.invitation=form.elements.invitation.value;
  else if(!(body.challenge=new FormData(form).get('cf-turnstile-response')))return cloudStatus(cloudError(Error('challenge_failed')));
@@ -232,7 +232,7 @@ function cloudCheck(){
  const modeChanged=cloud.mode!==r.mode;
  cloud.mode=r.mode;cloud.sitekey=r.sitekey;cloud.user=r.user;checkStaff();showNotices(r);
  if(modeChanged&&!r.user&&tab==='settings'&&settingsSection==='account'){if(!r.mode)cloud.formMode='login';cloudRerender()}
- if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else if(!document.querySelector('#ht-cloud-form [name=display_name]'))cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){retry92(e);cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
+ if(before?.id===r.user?.id && (before?.must_change!==r.user?.must_change||before?.backup!==r.user?.backup))syncRender();if(prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role){document.getElementById('invitePanel')?.close();document.getElementById('accountPanel')?.close();ownerPanel.data=null;ownerPanel.error='';ownerPanel.offset=0;dashboard.selected='';dashboard.page='overview';dashboard.message='';}cloud.checked=true;if(activeCloudProfile&&r.user?.id===activeCloudProfile)result=await cloudSync()===true;else if(!document.querySelector('#ht-cloud-form [name=email]'))cloudStatus(activeCloudProfile?ct('Offline account data · sign in to sync.','Локальні дані акаунта · увійди для синхронізації.'):ct('Local mode.','Локальний режим.'))}catch(e){retry92(e);cloud.checked=true;cloudStatus(ct('Offline · local data available.','Офлайн · локальні дані доступні.'))}if(!checked||prior!==(cloud.user?.id||null)||priorRole!==cloud.user?.role)cloudRerender();return result;})().finally(()=>{cloudCheckInFlight=null});return cloudCheckInFlight;}
 
 async function cloudLeave(){if(cloud.busy)return;if(!confirm(ct('Return to your separate local profile? The account copy stays on this device.','Повернутися до окремого локального профілю? Копія акаунта залишиться на пристрої.')))return;cloud.busy=true;try{if(navigator.onLine&&cloud.user)await cloudCall('auth',{action:'logout'});else if(cloud.user||activeCloudProfile){if(!confirm(ct('Offline: server session cannot be revoked now. Switch locally only?','Офлайн: серверну сесію зараз неможливо відкликати. Перемкнутися лише локально?')))return}cloudSwitch(null)}catch(e){cloudStatus(cloudError(e))}finally{cloud.busy=false}}
 function cloudExport(s,which){if(!s)return;downloadJSON(backupEnvelope(s.data,s.preferences),'habit-tracker-'+which+'-'+today()+'.json')}
@@ -429,6 +429,11 @@ function photoNotice102(){return lang102('Власник застосунку м
 function ownerTarget102(u){
  return cloudIsOwner()&&!ownerPanel.busy&&tab==='settings'&&settingsSection==='owner'&&dashboard.page==='users'&&dashboard.selected===u.id&&u.role==='user'&&u.sync_revision>0&&ownerPanel.data?.users.some(x=>x.id===u.id&&x.username===u.username)&&!document.documentElement.hasAttribute('data-ht83-mask')
 }
+function emailField102(id,value=''){
+ const label=lang102('Електронна пошта','Email','E-mail','E-mail')
+ const hint=lang102('Адресу бачить власник застосунку. Вона не використовується для входу чи відновлення доступу.','The app owner can see this address. It is not used for sign-in or recovery.','Adresu vidí vlastník aplikácie. Neslúži na prihlásenie ani obnovenie prístupu.','Adres widzi właściciel aplikacji. Nie służy do logowania ani odzyskiwania dostępu.')
+ return `<label>${label}<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email" aria-describedby="${id}" value="${esc(value)}"></label><small id="${id}" class="contactHint102">${hint}</small>`
+}
 function cloudAccountView(){
  const status=`<p id="ht-cloud-status" class="hint" role="status">${esc(cloud.status||lastSync97()||ct('Checking…','Перевірка…'))}</p>`;
  if(!cloudEnabled)return `<div class="card pref-group"><b>${ct('Local mode','Локальний режим')}</b><p class="hint">${ct('Your local habits work normally here. Cloud accounts are available on the official Cloudflare site. To move your data, export a backup here and import it on the new site.','Локальні звички працюють як завжди. Хмарні акаунти доступні на офіційному сайті Cloudflare. Для перенесення даних експортуй тут резервну копію та імпортуй її на новому сайті.')} </p><a class="settings-link" href="https://habit-tracker-cloud.pages.dev/" target="_blank" rel="noopener noreferrer">${ct('Open official site','Відкрити офіційний сайт')}</a><p class="hint">${ct('Back up before moving. Different sites have separate local storage.','Перед перенесенням зроби резервну копію. Різні сайти мають окремі локальні сховища.')}</p></div>`;
@@ -439,17 +444,17 @@ function cloudAccountView(){
  if(reg&&cloud.mode===2)queueMicrotask(mountSignup);
  const signupLabel=ct('Create account','Створити акаунт');
  const login=ct('Sign in','Увійти')
- const extra=lang102('Ім’я та пошта · необов’язково','Name and email · optional','Meno a e-mail · voliteľné','Imię i e-mail · opcjonalnie')
+
  return `<div class="card pref-group auth102">
  ${activeCloudProfile?'<b>'+ct('Sign in to your account again','Увійди до свого акаунта знову')+'</b>':cloud.mode?`<div class="modes102">${[login,signupLabel].map((label,i)=>`<button type="button" aria-pressed="${i===Number(reg)}" ${i===Number(reg)?'':'data-cloud="switch-form"'}>${label}</button>`).join('')}</div>`:'<b>'+login+'</b>'}
  <form id="ht-cloud-form" class="cloud-form">
  <label>${ct('Username','Логін')}<input name="username" required pattern="[A-Za-z0-9_]{3,32}" maxlength="32" autocapitalize="none" spellcheck="false" autocorrect="off" autocomplete="username" ${reg?'aria-describedby="ht-available"':''}></label>
  ${reg?`<small id="ht-available" aria-live="polite">${ct('3–32 letters A–Z, digits or underscores','3–32 символи, латиниця, цифри або _')}</small>`:''}
+ ${reg?emailField102('signupContact102'):''}
  <label>${reg?ct('Password (8+ characters)','Пароль (від 8 символів)'):lang102('Пароль','Password','Heslo','Hasło')}${secretControl(`<input name="password" type="password" spellcheck="false" autocapitalize="none" autocorrect="off" required minlength="8" maxlength="128" autocomplete="${reg?'new-password':'current-password'}">`)}</label>
  ${reg?'<small id="ht-strength" aria-live="polite"></small>':''}
  ${reg&&cloud.mode===1?`<label>${ct('Invitation code','Код запрошення')}${secretControl(`<input name="invitation" placeholder="HT-…" type="password" spellcheck="false" autocapitalize="none" autocorrect="off" required maxlength="256" autocomplete="off">`)}</label>`:''}
- ${reg?`<details><summary>${extra}</summary><label>${ct('Display name','Ім’я')}<input name="display_name" maxlength="60" autocomplete="nickname"></label><label>${ct('Email (optional)','Електронна пошта (необов’язково)')}<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" aria-describedby="ht-email-info"></label>
- <small id="ht-email-info">${ct('The app owner can see this address. It is unverified and cannot be used for sign-in or recovery.','Власник застосунку бачитиме цю адресу. Ми її не перевіряємо й не використовуємо для входу чи відновлення доступу.')}</small></details>${cloud.mode===2?'<div data-bot></div>':''}`:''}
+ ${reg&&cloud.mode===2?'<div data-bot></div>':''}
  ${reg||!activeCloudProfile?`<small id="ht-cloud-status" role="status" aria-live="polite"></small>`:status}
  <button type="submit" class="primary settings-action">${reg?signupLabel:login}</button>
  ${!reg&&device83.supported()?`<button type="button" class="settings-action" data-use-key>${ct('Sign in with passkey','Увійти з ключем доступу')}</button><small>${ct('Enter your username. For two steps, also enter your password before tapping the passkey button.','Вкажи логін. Для двох кроків також введи пароль перед натисканням кнопки ключа.')}</small>`:''}
@@ -832,7 +837,7 @@ async function accountPanel(mode,uid){
       ${s.current?'':btn('end-'+s.key,t('Sign out','Завершити'))}</article>`).join('');
     if(mode==='password90'){area.innerHTML='<p>'+t('Changing your password ends other sessions and removes your passkey and backup code.','Зміна пароля завершить інші сеанси й видалить ключ доступу та резервний код.')+'</p>'+form('password',password()+next(),t('Change password','Змінити пароль'));return}
     area.innerHTML=`<div class="editor84">${profile84()}</div>`+
-      form('profile',field(t('Display name','Ім’я'),'name','text','maxlength="60" value="'+esc(info.user.display_name)+'"'),t('Save name','Зберегти ім’я'))+
+      form('profile',field(t('Display name','Ім’я'),'name','text','maxlength="60" autocomplete="nickname" value="'+esc(info.user.display_name)+'"')+emailField102('profileContact102',info.email),lang102('Зберегти профіль','Save profile','Uložiť profil','Zapisz profil'))+
       `<div class="toolsRC">`+group('code',t('Backup code' ,'Резервний код')+(info.backup?' ✓':''),`<p>${t('A new code replaces the old one. Save it outside the app.','Новий код замінить попередній. Збережи його поза застосунком.')}</p>`+
         form('backup',password(),t('Generate code','Створити код')))+
       group('password',t('Change password','Змінити пароль'),`<p>${t('Changing your password ends other sessions and removes your passkey and backup code.','Зміна пароля завершить інші сеанси й видалить ключ доступу та резервний код.')}</p>`+
@@ -1048,7 +1053,7 @@ function mountSignup(){
 }
 document.addEventListener('focusout',async e=>{
  const input=e.target,form=input.form;
- if(form?.id!=='ht-cloud-form'||!form.elements.display_name||input.name!=='username'||!input.validity.valid)return;
+ if(form?.id!=='ht-cloud-form'||!form.elements.email||input.name!=='username'||!input.validity.valid)return;
  const username=input.value;
  try{
    const r=await cloudCall('auth',{action:'available',username});
@@ -1057,7 +1062,7 @@ document.addEventListener('focusout',async e=>{
 });
 document.addEventListener('input',e=>{
  const input=e.target,form=input.form;
- if(form?.id!=='ht-cloud-form'||!form.elements.display_name)return;
+ if(form?.id!=='ht-cloud-form'||!form.elements.email)return;
  if(input.name==='username')form.querySelector('#ht-available').textContent='';
  if(input.name==='password'){
    const n=[...input.value].length;
