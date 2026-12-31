@@ -282,8 +282,8 @@ export async function onRequest({ request, env }) {
       const displayName = typeof body.display_name === 'string'
         ? body.display_name.trim().replace(/\s+/g, ' ') : '';
       if (!displayName || [...displayName].length > 60)return fail('invalid_fields');
-      const email=body.email==null?'':typeof body.email==='string'?body.email.trim():null;
-      if(email===null||email.length>254||email&&(!/^[^\s@<>]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(email)||/[\x00-\x1f\x7f]/.test(email)))return fail('invalid_email');
+      const email=contactEmail(body.email);
+      if(email===null)return fail('invalid_email');
       const open=p.registration===2;
       let digest=null;
       if(open){
@@ -389,6 +389,12 @@ export async function recheckPassword(env,req,user,password){
     return {error:fail('wrong_password',403)};
   return {hash:row.password_hash,session:await sessionKey(req)};
 }
+function contactEmail(value){
+  const email=value==null?'':typeof value==='string'?value.trim():null;
+  if(email===null||email.length>254||email&&(!/^[^\s@<>]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(email)||/[\x00-\x1f\x7f]/.test(email)))return null;
+  return email;
+}
+
 async function accountAction(env,request,b){
   const db=env.DB, action=b.action.slice(8);
   if(request.headers.get('Origin')!==new URL(request.url).origin)return fail('invalid_request',403);
@@ -418,7 +424,8 @@ async function accountAction(env,request,b){
     const rows=await db.prepare('SELECT token_hash,created_at,expires_at FROM sessions WHERE user_id=? AND expires_at>unixepoch() ORDER BY created_at DESC').bind(id).all();
     const sessions=await Promise.all(rows.results.map(async r=>({key:await sha256Hex('sid:'+r.token_hash),
       current:r.token_hash===session,start:r.created_at,end:r.expires_at})));
-    return json({ok:true,user,backup:!!sec?.recovery_hash&&(!sec.recovery_hash.startsWith('v2:')||+sec.recovery_hash.split(':')[1]>Date.now()/1000),sessions});
+    const contact=await db.prepare('SELECT email FROM ht_registrations WHERE uid=?').bind(id).first();
+    return json({ok:true,user,email:contact?.email||'',backup:!!sec?.recovery_hash&&(!sec.recovery_hash.startsWith('v2:')||+sec.recovery_hash.split(':')[1]>Date.now()/1000),sessions});
   }
   if(action==='sessions'){
     if(b.key==="others"){await run(`DELETE FROM sessions WHERE user_id=? AND token_hash<>? AND ${live}`,id,session,id,session);return ok()}
@@ -430,7 +437,18 @@ async function accountAction(env,request,b){
   if(action==='profile'){
     const name=typeof b.name==='string'?b.name.trim().replace(/\s+/g,' '):'';
     if(!name||[...name].length>60)return fail('invalid_fields');
-    return done(await run(`UPDATE users SET display_name=? WHERE id=? AND ${live}`,name,id,id,session));
+    const update=db.prepare(`UPDATE users SET display_name=? WHERE id=? AND ${live}`).bind(name,id,id,session);
+    // Older clients only send a name. Never blank their existing contact.
+    if(!Object.hasOwn(b,'email'))return done(await update.run());
+    const email=contactEmail(b.email);
+    if(email===null)return fail('invalid_email');
+    const [result]=await db.batch([
+      update,
+      db.prepare(`INSERT INTO ht_registrations(uid,method,email)
+        SELECT id,'legacy',? FROM users WHERE id=? AND changes()=1
+        ON CONFLICT(uid) DO UPDATE SET email=excluded.email`).bind(email||null,id)
+    ]);
+    return done(result);
   }
   let check;
   if(['backup','password'].includes(action)){
