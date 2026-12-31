@@ -223,7 +223,7 @@ document.addEventListener('toggle',e=>{
  const key=e.target.dataset?.fold86
  if(key&&e.target.isConnected) e.target.open?folds86.add(key):folds86.delete(key)
 },true)
-function photoControls84(k){return `${k==='avatar84'&&activeCloudProfile&&!cloudIsOwner()?'<small class="hint">'+rcText('Власник застосунку може переглядати й видаляти фото профілю.','The app owner can view and remove your profile photo.','Vlastník aplikácie môže zobraziť a odstrániť tvoju profilovú fotku.')+'</small>':''}<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
+function photoControls84(k){return `${k==='avatar84'&&activeCloudProfile&&!cloudIsOwner()?'<small class="hint">'+photoNotice102()+'</small>':''}<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
 function identity84(u){
  return `<div class="identity84"><span class="ht-profile-avatar">${activeCloudProfile===u.id&&prefs.avatar84?avatarMarkup84():esc(Array.from(u.display_name||u.username)[0].toUpperCase())}</span><div><b>${esc(u.display_name)}</b><small>@${esc(u.username)}</small></div></div>`
 }
@@ -294,21 +294,23 @@ function photoAction84(d){
  if(d.pick84)choose84(k)
  else if(confirm(ct('Remove this photo?','Видалити це фото?')))change84({[k]:''})
 }
-function choose84(key){
+function choose84(key,target){
  const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp'
  file.onchange=async()=>{
  const f=file.files[0];if(!f)return
  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024)return alert(ct('Choose a JPG, PNG or WebP up to 20 MB.','Вибери JPG, PNG або WebP до 20 МБ.'))
  const url=URL.createObjectURL(f),im=new Image()
  try{im.src=url;await im.decode();if(!im.naturalWidth||im.naturalWidth*im.naturalHeight>60000000)throw Error()
+ if(target){if(ownerTarget102(target))crop84(im,key,target);return}
  if(tab==='settings'&&(key==='wall84'?settingsSection==='personal84':settingsSection==='account'&&(!activeCloudProfile||document.querySelector('#accountPanel[open]')))&&!document.documentElement.hasAttribute('data-ht83-mask'))crop84(im,key)
  }catch{alert(ct('Could not open this photo. Try a smaller JPG.','Не вдалося відкрити фото. Спробуй менший JPG.'))}finally{URL.revokeObjectURL(url)}
  };file.click()
 }
-function crop84(im,key){
+function crop84(im,key,target){
  const face=key==='avatar84',d=document.createElement('dialog'),L=ct
  d.id='crop84';d.setAttribute('aria-labelledby','cropTitle84')
  d.innerHTML=`<h2 id="cropTitle84">${face?L('Profile photo','Фото профілю'):L('Wallpaper','Фон')}</h2><canvas width="480" height="480"></canvas><small>${L('Drag to position','Перетягни фото, щоб вибрати фрагмент')}</small><label>${L('Zoom','Масштаб')}<input type="range" min="1" max="4" step="0.01" value="1"></label><div class="actions84"><button>${L('Cancel','Скасувати')}</button><button class="primary">${L('Save','Зберегти')}</button></div>`
+ if(target)d.querySelector('h2').textContent+=' · @'+target.username
  document.body.append(d);const canvas=d.querySelector('canvas'),slider=d.querySelector('input'),[cancel,save]=d.querySelectorAll('button')
  const W=im.naturalWidth,H=im.naturalHeight,ratio=face?1:Math.min(2,Math.max(.45,innerWidth/innerHeight))
  canvas.height=Math.round(480/ratio);if(face)canvas.style.borderRadius='50%'
@@ -322,7 +324,10 @@ function crop84(im,key){
  const out=document.createElement('canvas')
  for(let size=face?240:1440;size>=120;size=Math.floor(size*.77)){
  out.width=Math.round(size*Math.min(1,ratio));out.height=Math.round(size*Math.min(1,1/ratio));draw(out)
- for(const quality of [.88,.72,.55]){const data=out.toDataURL('image/jpeg',quality);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=(face?46000:97000)){if(change84({[key]:data}))d.close();return}}
+ for(const quality of [.88,.72,.55]){const data=out.toDataURL('image/jpeg',quality);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=(face?46000:97000)){if(target){
+   if(ownerTarget102(target))dashWrite({action:'set_avatar',id:target.id,username:target.username,revision:target.sync_revision,avatar:data})
+   d.close()
+ }else if(change84({[key]:data}))d.close();return}}
  }
  alert(L('Try another photo.','Спробуй інше фото.'))
  }
