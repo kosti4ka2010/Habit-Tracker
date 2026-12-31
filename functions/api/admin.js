@@ -15,6 +15,7 @@ export async function onRequest({request,env}) {
     const user=await currentUser(env.DB,request);
     if(!user)return json({ok:false,error:'not_authenticated'},401);
     if(request.headers.get('X-HT-Account')!==user.id)return json({ok:false,error:'account_mismatch'},409);
+    if(user.role!=='owner'&&new URL(request.url).searchParams.get('avatars')==='1')return denied()
     if(user.role!=='owner'&&request.method==='GET'){
       const row=await env.DB.prepare('SELECT level FROM ht_managers WHERE uid=?').bind(user.id).first()
       return await staff(env.DB,user,request,row?.level||0)
@@ -27,6 +28,7 @@ export async function onRequest({request,env}) {
       if(!body||typeof body.action!=='string')return invalidInviteRequest();
       if(['manager','team_sync','author'].includes(body.action))return await teamWrite(env,user,request,body)
       if(user.role!=='owner')return denied()
+      if(body.action==='remove_avatar')return await removeAvatar(env.DB,user,body)
       if(body.action==='system'&&body.registration===2&&(!env.HT_TURNSTILE_SITE||!env.HT_TURNSTILE_SECRET))return json({ok:false,error:'challenge_failed'},503);
       if(['system','announce','remove_news','suspend','unblock','require_password','pause','resume'].includes(body.action))
         return await manage(env.DB,user,body);
@@ -160,12 +162,35 @@ async function manage(db,user,b){
   if(act==='suspend')q.push(db.prepare("DELETE FROM sessions WHERE user_id=? AND changes()>0").bind(b.id));
   return changed((await db.batch(q))[0]);
 }
+const avatarField=`(SELECT CASE WHEN json_valid(payload) THEN
+  CASE WHEN json_type(payload,'$.preferences.avatar84')='text'
+    AND length(json_extract(payload,'$.preferences.avatar84'))<=46000
+    THEN json_extract(payload,'$.preferences.avatar84') END END
+  FROM sync_records WHERE user_id=u.id AND collection='preferences'
+  AND record_key='__snapshot_v1' AND deleted=0) avatar,`
+async function removeAvatar(db,user,b){
+  if(typeof b.id!=='string'||!b.id||b.id===user.id||typeof b.username!=='string'||
+     !Number.isSafeInteger(b.revision)||b.revision<1)return invalid()
+  // Only the displayed revision can be modified. Retire its cached delta atomically.
+  const [result]=await db.batch([
+    db.prepare(`UPDATE sync_records SET payload=json_set(payload,'$.preferences.avatar84',''),revision=revision+1
+      WHERE user_id=? AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0 AND revision=?
+      AND json_type(payload,'$.preferences.avatar84')='text' AND length(json_extract(payload,'$.preferences.avatar84'))>0
+      AND EXISTS(SELECT 1 FROM users WHERE id=? AND username=? AND role='user')
+      AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='owner')`).bind(b.id,b.revision,b.id,b.username,user.id),
+    logChange(db,'remove_avatar',b.username),
+    db.prepare(`DELETE FROM sync_records WHERE changes()>0 AND user_id=? AND collection='preferences'
+      AND record_key='__delta_v2' AND revision<=?`).bind(b.id,b.revision)
+  ])
+  return changed(result)
+}
 async function dashboard(db,p,offset){
   const settings=await policy(db);
   const q=(p.get('q')||'').trim().slice(0,80).toLowerCase().replace(/^@/,'');
   const filter=({active:'COALESCE(h.blocked,0)<=unixepoch()',blocked:'h.blocked>unixepoch()',owner:"u.role='owner'",user:"u.role='user'"})[p.get('filter')];
   const order=({old:'u.created_at ASC',seen:'h.seen DESC',name:'u.username ASC'})[p.get('sort')];
   const rows=await db.prepare(`SELECT u.id,u.username,u.display_name,u.role,COALESCE((SELECT level FROM ht_managers WHERE uid=u.id),0) manager,u.created_at,h.blocked,h.paused,h.must_change,h.seen,h.synced,r.email,r.method,
+    ${p.get('avatars')==='1'?avatarField:''}
     COALESCE((SELECT revision FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0),0) sync_revision,
     (SELECT count(*) FROM sessions WHERE user_id=u.id AND expires_at>unixepoch()) active_sessions,
     (SELECT length(CAST(payload AS BLOB)) FROM sync_records WHERE user_id=u.id AND collection='preferences' AND record_key='__snapshot_v1' AND deleted=0) bytes,
@@ -174,6 +199,7 @@ async function dashboard(db,p,offset){
     (instr(lower(u.username),?) OR instr(lower(u.display_name),?) OR instr(u.display_name,?))
     AND ${typeof filter==='string'?filter:'1'} ORDER BY ${typeof order==='string'?order:'u.created_at DESC'},u.username LIMIT ? OFFSET ?`)
     .bind(q,q,(p.get('q')||'').trim().slice(0,80),PAGE_SIZE+1,offset).all();
+  for(const row of rows.results)if(row.avatar&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(row.avatar))row.avatar=null
   const counts=await db.prepare(`SELECT
     (SELECT COUNT(*) FROM users) accounts,
     (SELECT COUNT(*) FROM sessions WHERE expires_at>unixepoch()) active_sessions,
