@@ -223,7 +223,7 @@ document.addEventListener('toggle',e=>{
  const key=e.target.dataset?.fold86
  if(key&&e.target.isConnected) e.target.open?folds86.add(key):folds86.delete(key)
 },true)
-function photoControls84(k){return `<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
+function photoControls84(k){return `${k==='avatar84'&&activeCloudProfile&&!cloudIsOwner()?'<small class="hint">'+rcText('Власник застосунку може переглядати й видаляти фото профілю.','The app owner can view and remove your profile photo.','Vlastník aplikácie môže zobraziť a odstrániť tvoju profilovú fotku.')+'</small>':''}<div class="actions84"><button type="button" data-pick84="${k}">${prefs[k]?ct('Replace','Замінити'):ct('Choose photo','Вибрати фото')}</button>${prefs[k]?`<button type="button" data-remove84="${k}">${ct('Remove','Видалити')}</button>`:''}</div>`}
 function identity84(u){
  return `<div class="identity84"><span class="ht-profile-avatar">${activeCloudProfile===u.id&&prefs.avatar84?avatarMarkup84():esc(Array.from(u.display_name||u.username)[0].toUpperCase())}</span><div><b>${esc(u.display_name)}</b><small>@${esc(u.username)}</small></div></div>`
 }

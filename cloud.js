@@ -250,7 +250,7 @@ function ownerRender(){if(tab==='settings'&&settingsSection==='owner')render()}
 async function cloudOwnerLoad(offset=0){
  if(!cloudIsOwner()||ownerPanel.busy)return;
  const id=cloud.user.id;ownerPanel.busy=true;ownerPanel.error='';ownerRender();
- try{const r=await cloudCall('admin?'+new URLSearchParams({offset:Math.max(0,offset),q:dashboard.q,sort:dashboard.sort,filter:dashboard.filter,event:dashboard.event,log:dashboard.log}));if(!cloudIsOwner()||cloud.user.id!==id)return;if(!Array.isArray(r.users)||!r.counts)throw Error('invalid_response');ownerPanel.data=r;ownerPanel.offset=offset;}
+ try{const r=await cloudCall('admin?'+new URLSearchParams({avatars:dashboard.page==="users"?1:0,offset:Math.max(0,offset),q:dashboard.q,sort:dashboard.sort,filter:dashboard.filter,event:dashboard.event,log:dashboard.log}));if(!cloudIsOwner()||cloud.user.id!==id)return;if(!Array.isArray(r.users)||!r.counts)throw Error('invalid_response');ownerPanel.data=r;ownerPanel.offset=offset;}
  catch(e){ownerPanel.data=null;ownerPanel.error=e.message==='forbidden'?ct('Owner access required.','Потрібні права власника.'):cloudError(e)}
  finally{ownerPanel.busy=false;ownerRender()}
 }
@@ -269,6 +269,7 @@ const panelTitles=()=>({
  news:ct('Announcements','Оголошення'),system:ct('System control','Налаштування системи'),log:ct('Activity log','Журнал подій')
 });
 const eventNames=()=>({
+ remove_avatar:rcText('Фото профілю видалено','Profile photo removed','Profilová fotka odstránená'),
  register:ct('Registered','Реєстрація'),create_invitation:ct('Invitation created','Створено запрошення'),
  revoke_invitation:ct('Invitation revoked','Відкликано запрошення'),revoke_sessions:ct('Sessions ended','Завершено сесії'),
  delete_user:ct('Account deleted','Видалено акаунт'),require_password:ct('Password change required','Запитано зміну пароля'),
@@ -279,6 +280,10 @@ const eventNames=()=>({
 const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
 const dashSize=v=>Number(v||0)<1024?(v||0)+' B':(v/1024).toFixed(1)+' KiB';
 const dashOptions=(choices,current)=>Object.entries(choices).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
+function ownerPortrait(u){
+ const photo=typeof u.avatar==='string'&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(u.avatar)
+ return `<span class="ownerPortrait" aria-hidden="true">${photo?'<img alt="" loading="lazy" src="'+esc(u.avatar)+'">':esc(Array.from(u.display_name||u.username||'?')[0].toUpperCase())}</span>`
+}
 function cloudOwnerView(){
  if(!cloudIsOwner())return '';
  const t=ct,d=ownerPanel.data,ui=dashboard,labels=panelTitles(),events=eventNames();
@@ -308,7 +313,8 @@ function cloudOwnerView(){
    const u=d.users.find(x=>x.id===ui.selected);
    const blocked=x=>x.blocked>Date.now()/1000;
    const badge=x=>x.role==='owner'?t('Owner','Власник'):x.manager?rcText('Менеджер','Manager','Správca'):blocked(x)?t('Suspended','Заблоковано'):t('User','Користувач');
-   if(u)return wrap(button('back',t('‹ Users','‹ Користувачі'))+card(esc(u.display_name),`<p>@${esc(u.username)} · ${badge(u)}</p>
+   if(u)return wrap(button('back',t('‹ Users','‹ Користувачі'))+card(esc(u.display_name),`<div class="ownerPhotoBlock">${ownerPortrait(u)}<b>@${esc(u.username)} · ${badge(u)}</b>
+     ${!u.avatar?'<small>'+rcText('Без фото','No photo','Bez fotky')+'</small>':u.role==='user'?button('remove_avatar',rcText('Видалити фото','Remove photo','Odstrániť fotku'),'settings-action danger'):''}</div>
      ${pair(t('Registered','Реєстрація'),dashTime(u.created_at))}${pair(t('Last active','Остання активність'),dashTime(u.seen))}
      ${pair(t('Revision','Ревізія'),u.sync_revision??'—')}
      ${pair(t('Last sync check','Перевірка синхронізації'),dashTime(u.synced))}
@@ -328,7 +334,7 @@ function cloudOwnerView(){
      <input type="search" name="q" aria-label="${t('Search','Пошук')}" value="${esc(ui.q)}" placeholder="${t('Name or username','Ім’я або логін')}" maxlength="80">
      <div class="dash-row">${select('filter',{'':t('Everyone','Усі'),active:t('Not suspended','Без блокування'),blocked:t('Suspended','Заблоковані'),owner:t('Owners','Власники'),user:t('Users','Користувачі')},ui.filter)}
      ${select('sort',{new:t('Newest','Спершу нові'),old:t('Oldest','Спершу давні'),seen:t('Activity','Активність'),name:t('Username','Логін')},ui.sort)}</div>${submit(t('Search','Знайти'))}</form>
-     ${d.users.map(x=>button('show-'+x.id,`<span><b>${esc(x.display_name)}</b><small>@${esc(x.username)} · ${t("Rev.","Рев.")} ${Number.isSafeInteger(x.sync_revision)?x.sync_revision:"—"}</small></span><small>${badge(x)} ›</small>`,'dash-person')).join('')||t('No results','Нічого не знайдено')}
+     ${d.users.map(x=>button('show-'+x.id,`${ownerPortrait(x)}<span><b>${esc(x.display_name)}</b><small>@${esc(x.username)} · ${t("Rev.","Рев.")} ${Number.isSafeInteger(x.sync_revision)?x.sync_revision:"—"}</small></span><small>${badge(x)} ›</small>`,'dash-person')).join('')||t('No results','Нічого не знайдено')}
      ${pager(ownerPanel.offset,d.has_more,50)}`));
  }
  if(ui.page==='system'){
@@ -370,7 +376,7 @@ async function dashWrite(body){
    ownerPanel.busy=false;
    await cloudOwnerLoad(ownerPanel.offset);
    if(['announce','remove_news','system'].includes(body.action))cloudCheck();
- }catch(e){ownerPanel.busy=false;ownerPanel.error=ct('Could not save. Refresh and check the values.','Не вдалося зберегти. Онови дані та перевір значення.');ownerRender()}
+ }catch(e){ownerPanel.busy=false;ownerPanel.error=body.action==='remove_avatar'&&e.status===409?rcText('Дані змінилися. Відкрий картку знову й перевір фото.','Data changed. Reopen the profile and check the photo.','Údaje sa zmenili. Znova otvor profil a skontroluj fotku.'):ct('Could not save. Refresh and check the values.','Не вдалося зберегти. Онови дані та перевір значення.');ownerRender()}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dash]');if(!b||ownerPanel.busy||!cloudIsOwner())return;
@@ -383,7 +389,7 @@ document.addEventListener('click',e=>{
  if(a==='page-invites')return openInvites();
  if(a.startsWith('page-')){ui.page=a.slice(5);ui.selected='';ui.log=0;return cloudOwnerLoad(0)}
  if(a==='reload')return cloudOwnerLoad(ownerPanel.offset);
- if(a==='back'||a.startsWith('show-')){ui.selected=a==='back'?'':a.slice(5);ownerRender();return}
+ if(a==='back'||a.startsWith('show-')){if(ownerPanel.error){ui.selected='';return cloudOwnerLoad(ownerPanel.offset)}ui.selected=a==='back'?'':a.slice(5);ownerRender();return}
  if(['previous','more'].includes(a)){
    const n=a==='previous'?-1:1;
    if(ui.page==='log'){ui.log=Math.max(0,ui.log+25*n);return cloudOwnerLoad(0)}
@@ -395,6 +401,10 @@ document.addEventListener('click',e=>{
  }
  const u=ownerPanel.data.users.find(x=>x.id===ui.selected);
  if(!u||u.role!=='user')return;
+ if(a==='remove_avatar'){
+   if(!u.avatar||!confirm(rcText('Видалити фото профілю @','Remove the profile photo of @','Odstrániť profilovú fotku @')+u.username+'? '+rcText('Акаунт і звички залишаться.','The account and habits will stay intact.','Účet aj návyky zostanú zachované.')))return
+   return dashWrite({action:a,id:u.id,username:u.username,revision:u.sync_revision})
+ }
  if(!confirm(b.textContent+' · @'+u.username+'?'))return;
  dashWrite({action:a,id:u.id,days:Number(document.querySelector('.dash3 [name=period]')?.value||0)});
 });
