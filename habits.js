@@ -145,7 +145,7 @@ function periodSummary86(h,days){
 function countSummary(h,days){
  if(h.rules?.length===1&&h.rules[0].type==='check'&&h.rules[0].from<=days[0])return '';
  const groups=new Map();for(const k of days){const cfg=targetInfo(h,k);if(rule(h,k).type==='check'||!eligible(k,[h]).length||neutral(h,k)||status(h,k)==='missed')continue;const unit=cfg.unit||t('од.');groups.set(unit,(groups.get(unit)||0)+amount(h,k))}return groups.size?`<p class="muted count-summary">${t('Кількість за період')}: ${[...groups].map(([u,n])=>`${n} ${esc(u)}`).join(' · ')}</p>`:''}let bins89=[]
-const l89=(en,uk)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en
+const l89=(en,uk)=>prefs.lang==='uk'?uk:localText101(en)
 function group89(){
  if(statFilter!=='all'&&state.habits.some(h=>h.id===statFilter))return state.habits.filter(h=>h.id===statFilter)
  statFilter='all'

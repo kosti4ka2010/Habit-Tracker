@@ -3,7 +3,7 @@ const cloudEnabled=location.protocol==='https:'&&(/^(?:[a-z0-9-]+\.)?habit-track
 const cloudMetaKey=profileStorageKey('habit-tracker-cloud-base-v1');
 const cloudDevicePrefs=['lastBackup','lastCelebratedDay','desktopLayout','appIcon','wall84','dim84'];
 const cloud={user:null,checked:false,busy:false,status:'',conflict:null,timer:null,paused:false,formMode:'login',abort:false};
-const ct=(en,uk)=>prefs.lang==='uk'?uk:prefs.lang==='sk'?slovak93(en):en;
+const ct=(en,uk)=>prefs.lang==='uk'?uk:localText101(en);
 function snapshotNow(){const p=htClone(prefs);for(const k of cloudDevicePrefs)delete p[k];return {version:1,data:htClone(state),preferences:p}}
 function validCloudSnapshot(s){try{return s&&s.version===1&&s.preferences&&typeof s.preferences==='object'&&!Array.isArray(s.preferences)&&safeBackupTree(s)&&valid(s.data)}catch{return false}}
 // Only the local sync baseline is compressed. Existing JSON baselines stay readable.
@@ -50,7 +50,7 @@ function lastSync97(stamp){
  if(!stamp)try{stamp=Number(localStorage.getItem(profileStorageKey('ht-last-sync97')))}catch{}
  if(!stamp||!Number.isFinite(stamp)||!Number.isFinite(new Date(stamp).getTime()))return ''
  const d=new Date(stamp)
- return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
+ return ct('Last sync · ','Синхронізовано · ')+d.toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{timeStyle:'short',...(dateKey(d)===today()?{}:{dateStyle:'short'})})
 }
 function cloudStatus(s){cloud.status=s;const el=document.getElementById('ht-cloud-status');if(el)el.textContent=s}
 function cloudRerender(){if(tab==='settings'&&['','account','owner'].includes(settingsSection))render()}
@@ -135,7 +135,7 @@ async function restoreBase86(){
   if(!validCloudSnapshot(r.snapshot)||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('invalid_snapshot');
   const packed=await encodeBase86(activeCloudProfile,r.revision,r.snapshot);
   if(!current86()||!htEqual(local,snapshotNow()))return;
-  if(!confirm(prefs.lang==='sk'?'Nahradiť údaje v zariadení návykmi z cloudu ('+r.snapshot.data.habits.length+')? Nesynchronizované zmeny sa prepíšu. Miestna záloha zostane zachovaná.':ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
+  if(!confirm(prefs.lang==='pl'?'Zastąpić dane urządzenia kopią z chmury (liczba nawyków: '+r.snapshot.data.habits.length+')? Niezsynchronizowane zmiany zostaną nadpisane. Lokalna kopia zapasowa pozostanie.':prefs.lang==='sk'?'Nahradiť údaje v zariadení návykmi z cloudu ('+r.snapshot.data.habits.length+')? Nesynchronizované zmeny sa prepíšu. Miestna záloha zostane zachovaná.':ct('Replace device data with '+r.snapshot.data.habits.length+' cloud habits? Unsynced changes will be replaced. A local backup will be kept.', 'Замінити місцеві дані хмарною копією ('+r.snapshot.data.habits.length+' звичок)? Несинхронізовані зміни буде замінено. На пристрої залишиться резервна копія.')))return;
   if(!await cloudSaveSnapshot(r.snapshot))throw Error('storage86');
   if(!writeBase86(packed))return;
   cloud.missing86=false;cloud.conflict=null;cloud.storageIssue=false;
@@ -250,13 +250,13 @@ function ownerRender(){if(tab==='settings'&&settingsSection==='owner')render()}
 async function cloudOwnerLoad(offset=0){
  if(!cloudIsOwner()||ownerPanel.busy)return;
  const id=cloud.user.id;ownerPanel.busy=true;ownerPanel.error='';ownerRender();
- try{const r=await cloudCall('admin?'+new URLSearchParams({offset:Math.max(0,offset),q:dashboard.q,sort:dashboard.sort,filter:dashboard.filter,event:dashboard.event,log:dashboard.log}));if(!cloudIsOwner()||cloud.user.id!==id)return;if(!Array.isArray(r.users)||!r.counts)throw Error('invalid_response');ownerPanel.data=r;ownerPanel.offset=offset;}
+ try{const r=await cloudCall('admin?'+new URLSearchParams({avatars:dashboard.page==="users"?1:0,offset:Math.max(0,offset),q:dashboard.q,sort:dashboard.sort,filter:dashboard.filter,event:dashboard.event,log:dashboard.log}));if(!cloudIsOwner()||cloud.user.id!==id)return;if(!Array.isArray(r.users)||!r.counts)throw Error('invalid_response');ownerPanel.data=r;ownerPanel.offset=offset;}
  catch(e){ownerPanel.data=null;ownerPanel.error=e.message==='forbidden'?ct('Owner access required.','Потрібні права власника.'):cloudError(e)}
  finally{ownerPanel.busy=false;ownerRender()}
 }
 async function cloudOwnerRevoke(username){
  if(!cloudIsOwner()||ownerPanel.busy||!ownerPanel.data?.users.some(u=>u.username===username&&u.role==='user'))return;
- if(!confirm(prefs.lang==='sk'?'Odhlásiť @'+username+' zo všetkých online relácií? Účet a návyky ostanú zachované.':ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
+ if(!confirm(prefs.lang==='pl'?'Zakończyć wszystkie sesje online @'+username+'? Nawyki i konto pozostaną bez zmian.':prefs.lang==='sk'?'Odhlásiť @'+username+' zo všetkých online relácií? Účet a návyky ostanú zachované.':ct('Sign @'+username+' out of all online sessions? Their habits and account will remain.','Завершити всі онлайн-сесії @'+username+'? Звички й акаунт залишаться.')))return;
  const id=cloud.user.id;ownerPanel.busy=true;ownerPanel.error='';ownerRender();let ok=false;
  try{await cloudCall('admin',{action:'revoke_sessions',username});ok=cloudIsOwner()&&cloud.user.id===id;}
  catch(e){ownerPanel.error=cloudError(e)}finally{ownerPanel.busy=false;ownerRender()}
@@ -269,6 +269,7 @@ const panelTitles=()=>({
  news:ct('Announcements','Оголошення'),system:ct('System control','Налаштування системи'),log:ct('Activity log','Журнал подій')
 });
 const eventNames=()=>({
+ remove_avatar:rcText('Фото профілю видалено','Profile photo removed','Profilová fotka odstránená'),
  register:ct('Registered','Реєстрація'),create_invitation:ct('Invitation created','Створено запрошення'),
  revoke_invitation:ct('Invitation revoked','Відкликано запрошення'),revoke_sessions:ct('Sessions ended','Завершено сесії'),
  delete_user:ct('Account deleted','Видалено акаунт'),require_password:ct('Password change required','Запитано зміну пароля'),
@@ -276,9 +277,13 @@ const eventNames=()=>({
  suspend:ct('Suspended','Заблоковано'),unblock:ct('Unblocked','Розблоковано'),system:ct('Settings changed','Змінено налаштування'),
  announce:ct('Announcement published','Додано оголошення'),remove_news:ct('Announcement removed','Видалено оголошення')
 });
-const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+const dashTime=v=>!v?'—':v>4102444800?ct('Indefinite','Безстроково'):new Date(v*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
 const dashSize=v=>Number(v||0)<1024?(v||0)+' B':(v/1024).toFixed(1)+' KiB';
 const dashOptions=(choices,current)=>Object.entries(choices).map(([key,label])=>`<option value="${esc(key)}" ${String(current)===key?'selected':''}>${esc(label)}</option>`).join('');
+function ownerPortrait(u){
+ const photo=typeof u.avatar==='string'&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(u.avatar)
+ return `<span class="ownerPortrait" aria-hidden="true">${photo?'<img alt="" loading="lazy" src="'+esc(u.avatar)+'">':esc(Array.from(u.display_name||u.username||'?')[0].toUpperCase())}</span>`
+}
 function cloudOwnerView(){
  if(!cloudIsOwner())return '';
  const t=ct,d=ownerPanel.data,ui=dashboard,labels=panelTitles(),events=eventNames();
@@ -308,7 +313,8 @@ function cloudOwnerView(){
    const u=d.users.find(x=>x.id===ui.selected);
    const blocked=x=>x.blocked>Date.now()/1000;
    const badge=x=>x.role==='owner'?t('Owner','Власник'):x.manager?rcText('Менеджер','Manager','Správca'):blocked(x)?t('Suspended','Заблоковано'):t('User','Користувач');
-   if(u)return wrap(button('back',t('‹ Users','‹ Користувачі'))+card(esc(u.display_name),`<p>@${esc(u.username)} · ${badge(u)}</p>
+   if(u)return wrap(button('back',t('‹ Users','‹ Користувачі'))+card(esc(u.display_name),`<div class="ownerPhotoBlock">${ownerPortrait(u)}<b>@${esc(u.username)} · ${badge(u)}</b>
+     ${!u.avatar?'<small>'+rcText('Без фото','No photo','Bez fotky')+'</small>':u.role==='user'?button('remove_avatar',rcText('Видалити фото','Remove photo','Odstrániť fotku'),'settings-action danger'):''}</div>
      ${pair(t('Registered','Реєстрація'),dashTime(u.created_at))}${pair(t('Last active','Остання активність'),dashTime(u.seen))}
      ${pair(t('Revision','Ревізія'),u.sync_revision??'—')}
      ${pair(t('Last sync check','Перевірка синхронізації'),dashTime(u.synced))}
@@ -328,7 +334,7 @@ function cloudOwnerView(){
      <input type="search" name="q" aria-label="${t('Search','Пошук')}" value="${esc(ui.q)}" placeholder="${t('Name or username','Ім’я або логін')}" maxlength="80">
      <div class="dash-row">${select('filter',{'':t('Everyone','Усі'),active:t('Not suspended','Без блокування'),blocked:t('Suspended','Заблоковані'),owner:t('Owners','Власники'),user:t('Users','Користувачі')},ui.filter)}
      ${select('sort',{new:t('Newest','Спершу нові'),old:t('Oldest','Спершу давні'),seen:t('Activity','Активність'),name:t('Username','Логін')},ui.sort)}</div>${submit(t('Search','Знайти'))}</form>
-     ${d.users.map(x=>button('show-'+x.id,`<span><b>${esc(x.display_name)}</b><small>@${esc(x.username)} · ${t("Rev.","Рев.")} ${Number.isSafeInteger(x.sync_revision)?x.sync_revision:"—"}</small></span><small>${badge(x)} ›</small>`,'dash-person')).join('')||t('No results','Нічого не знайдено')}
+     ${d.users.map(x=>button('show-'+x.id,`${ownerPortrait(x)}<span><b>${esc(x.display_name)}</b><small>@${esc(x.username)} · ${t("Rev.","Рев.")} ${Number.isSafeInteger(x.sync_revision)?x.sync_revision:"—"}</small></span><small>${badge(x)} ›</small>`,'dash-person')).join('')||t('No results','Нічого не знайдено')}
      ${pager(ownerPanel.offset,d.has_more,50)}`));
  }
  if(ui.page==='system'){
@@ -370,7 +376,7 @@ async function dashWrite(body){
    ownerPanel.busy=false;
    await cloudOwnerLoad(ownerPanel.offset);
    if(['announce','remove_news','system'].includes(body.action))cloudCheck();
- }catch(e){ownerPanel.busy=false;ownerPanel.error=ct('Could not save. Refresh and check the values.','Не вдалося зберегти. Онови дані та перевір значення.');ownerRender()}
+ }catch(e){ownerPanel.busy=false;ownerPanel.error=body.action==='remove_avatar'&&e.status===409?rcText('Дані змінилися. Відкрий картку знову й перевір фото.','Data changed. Reopen the profile and check the photo.','Údaje sa zmenili. Znova otvor profil a skontroluj fotku.'):ct('Could not save. Refresh and check the values.','Не вдалося зберегти. Онови дані та перевір значення.');ownerRender()}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dash]');if(!b||ownerPanel.busy||!cloudIsOwner())return;
@@ -383,7 +389,7 @@ document.addEventListener('click',e=>{
  if(a==='page-invites')return openInvites();
  if(a.startsWith('page-')){ui.page=a.slice(5);ui.selected='';ui.log=0;return cloudOwnerLoad(0)}
  if(a==='reload')return cloudOwnerLoad(ownerPanel.offset);
- if(a==='back'||a.startsWith('show-')){ui.selected=a==='back'?'':a.slice(5);ownerRender();return}
+ if(a==='back'||a.startsWith('show-')){if(ownerPanel.error){ui.selected='';return cloudOwnerLoad(ownerPanel.offset)}ui.selected=a==='back'?'':a.slice(5);ownerRender();return}
  if(['previous','more'].includes(a)){
    const n=a==='previous'?-1:1;
    if(ui.page==='log'){ui.log=Math.max(0,ui.log+25*n);return cloudOwnerLoad(0)}
@@ -395,6 +401,10 @@ document.addEventListener('click',e=>{
  }
  const u=ownerPanel.data.users.find(x=>x.id===ui.selected);
  if(!u||u.role!=='user')return;
+ if(a==='remove_avatar'){
+   if(!u.avatar||!confirm(rcText('Видалити фото профілю @','Remove the profile photo of @','Odstrániť profilovú fotku @')+u.username+'? '+rcText('Акаунт і звички залишаться.','The account and habits will stay intact.','Účet aj návyky zostanú zachované.')))return
+   return dashWrite({action:a,id:u.id,username:u.username,revision:u.sync_revision})
+ }
  if(!confirm(b.textContent+' · @'+u.username+'?'))return;
  dashWrite({action:a,id:u.id,days:Number(document.querySelector('.dash3 [name=period]')?.value||0)});
 });
@@ -644,7 +654,7 @@ function openInvites() {
   box.id='invitePanel';
   box.setAttribute('aria-labelledby','inviteHeading');
   const tr=ct;
-  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',
+  const date=n=>new Date(n*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',
     {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   box.innerHTML=`<header><h2 id="inviteHeading">${tr('Invitations','Запрошення')}</h2>
     <button data-inv="close" aria-label="${tr('Close','Закрити')}">×</button></header>
@@ -779,7 +789,7 @@ async function accountPanel(mode,uid){
   };
   const call=(action,data={})=>cloudCall('auth',{...data,account,action:'account_'+action});
   const note=message=>{status.textContent=message;box.scrollTop=0};
-  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const stamp=n=>new Date(n*1000).toLocaleString(prefs.lang==='pl'?'pl-PL':prefs.lang==='sk'?'sk-SK':prefs.lang==='uk'?'uk-UA':'en-GB',{dateStyle:'medium',timeStyle:'short'});
   function draw(){
     if(deleting){
       area.innerHTML=`<b>${esc(target.display_name)} · @${esc(target.username)}</b>
@@ -966,7 +976,7 @@ async function wipeAccount81(){
  if(!current()||!navigator.onLine)return warn('Connect and sign in to this account first.','Підключись до інтернету й увійди в цей акаунт.');
  if(cloud.busy||cloud.paused||readFailed)return warn('Wait for sync or reload the app first.','Дочекайся синхронізації або перезавантаж застосунок.');
  const name='@'+cloud.user.username;
- const answer=prompt(prefs.lang==='sk'?'Vymazať všetky údaje používateľa '+name+' v cloude a na synchronizovaných zariadeniach? Neuložené zmeny sa stratia. Je to nezvratné. Účet zostane aktívny. Potvrď zadaním mena '+name+'.':ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
+ const answer=prompt(prefs.lang==='pl'?'Usunąć wszystkie dane użytkownika '+name+' z chmury i zsynchronizowanych urządzeń? Utracisz niezsynchronizowane zmiany. Operacja jest nieodwracalna. Konto pozostanie aktywne. Aby potwierdzić, wpisz '+name+'.':prefs.lang==='sk'?'Vymazať všetky údaje používateľa '+name+' v cloude a na synchronizovaných zariadeniach? Neuložené zmeny sa stratia. Je to nezvratné. Účet zostane aktívny. Potvrď zadaním mena '+name+'.':ct('Clear ALL tracker data for '+name+' in the cloud and on synced devices? Unsynced changes will be discarded. This cannot be undone. Your account stays active. Type '+name+' to confirm.', 'Стерти ВСІ дані трекера для '+name+' у хмарі та на пристроях після синхронізації? Несинхронізовані зміни буде втрачено. Це незворотно. Акаунт залишиться. Для підтвердження введи '+name+'.'));
  if(answer===null)return;
  if(answer.trim()!==name)return warn('Username mismatch. Cancelled.','Логін не збігається. Дію скасовано.');
  if(!current()||cloud.busy||cloud.paused)return;
