@@ -1,4 +1,4 @@
-const CACHE='habit-tracker-v1.0.2';
+const CACHE='habit-tracker-v1.0.3';
 const assets=[
   "./install-mono2.html","./manifest-mono2.json","./icon-mono2-192.png","./icon-mono2-512.png",
   "./manifest-dusk.json",

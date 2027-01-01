@@ -1726,3 +1726,21 @@ html[lang=pl] .nav button{min-width:0}
 .ht-profile-main .ht-profile-avatar svg,.card.hero84 .pic84 svg{display:block;margin:0;flex:none;stroke-linecap:round}
 #accountPanel .contactHint102{display:block;color:var(--muted);line-height:1.4;font-size:.82rem;margin:-4px 0 6px}
 @media(max-width:375px){.settings-detail.account102 .auth102{padding-inline:12px}.account102 .auth102 .modes102 button{font-size:.86rem}}
+
+.sound103 summary{padding:14px 0 4px;cursor:pointer;color:var(--muted);font-size:.92rem}
+.sound103 details div{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 0}
+.sound103 [data-cue103]{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:1 0 auto;padding:8px 12px;border:1px solid var(--line);border-radius:15px;background:var(--well87);color:var(--ink);font-size:.9rem}
+.sound103 [data-cue103] svg{color:var(--accent-readable)}
+#launchSplash.vertical103.auroraLaunch.launch-running svg{animation:seal103 1120ms ease-out both}
+#launchSplash.vertical103.auroraLaunch::after{content:none}
+#launchSplash .pillars103{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.pillars103 i{position:absolute;transform:translateX(-50%);animation:beam103 ease-in-out both;
+ background:linear-gradient(90deg,transparent,color-mix(in srgb,currentColor 35%,transparent) 35%,currentColor 49%,currentColor 51%,color-mix(in srgb,currentColor 42%,transparent) 54%,transparent);
+ mask-image:linear-gradient(to var(--dir),#000 0%,#000 16%,#000a 50%,transparent 100%);
+ -webkit-mask-image:linear-gradient(to var(--dir),#000 0%,#000 16%,#000a 50%,transparent 100%)}
+@keyframes beam103{
+ 0%{opacity:0;transform:translateX(-50%) scaleY(.18)}
+ 37%{opacity:var(--shine);transform:translateX(-50%) scaleY(.94)}
+ 58%{opacity:var(--shine);transform:translateX(-50%) scaleY(1)}
+ 100%{opacity:0;transform:translateX(-50%) scaleY(1.06)}}
+@keyframes seal103{from{opacity:0;transform:translateY(16px) scale(.86)}65%{opacity:1;transform:scale(1.035)}to{opacity:1;transform:none}}
